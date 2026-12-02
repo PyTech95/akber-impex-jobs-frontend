@@ -59,3 +59,18 @@ resources. The Blueprint record exists, but it has no provisioned resources and
 no applied sync. Add the account owner's billing information after approving the
 new recurring hosting cost, then re-plan and review the resulting changes before
 activation. The existing static demo remains on its original main commit.
+
+## Selected handoff
+
+The owner subsequently selected GitHub-only source delivery with direct VPS
+deployment and an in-conversation interface preview. Render provisioning is no
+longer the requested next step. No paid resource was created or activated.
+`docs/VPS_DEPLOYMENT.md` now covers the selected server deployment route.
+
+The offline review reuses the actual public/admin HTML, styles and scripts with
+synthetic in-memory records. It is separate from production authentication and
+persistence. No review data, selected files or form values are sent to an API.
+Browser checks of the conversation sandbox verified RU/EN switching, candidate
+profile edits appearing in the admin view, admin navigation and a 390 px mobile
+layout without horizontal overflow. Native form submission is translated to local
+UI events because the conversation sandbox does not permit form navigation.

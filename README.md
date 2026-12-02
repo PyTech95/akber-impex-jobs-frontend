@@ -80,15 +80,32 @@ point test tooling at a live applicant database.
 
 ## Deployment
 
-Use the reviewed [Render Blueprint](render.yaml) for a new same-origin web
-service and persistent PostgreSQL database. This is a paid production proposal;
-resource creation requires the account owner's approval. Free Render databases
-are temporary and are not the production storage plan.
+The selected handoff is GitHub source for deployment on the owner's server.
+Follow [direct VPS deployment](docs/VPS_DEPLOYMENT.md) for a dedicated systemd
+service, PostgreSQL database, Nginx HTTPS proxy and initial administrator setup.
+Clone `feature/recruitment-platform`; `main` remains the earlier static website.
+
+The [Render Blueprint](render.yaml) is an optional alternative. Its proposed paid
+resources have not been activated. Free Render databases are temporary and are
+not the production storage plan.
 
 [Operations and deployment instructions](docs/OPERATIONS.md) cover administrator
 setup, domain configuration, backups, health checks, release procedure, capacity,
 and current boundaries. Keep the approved static demo available until the new
 service is verified on its production origin.
+
+## Offline interface review
+
+The ChatGPT review uses the shipped public and admin interface with synthetic
+records held only in preview memory. Its adapter is never loaded by production
+HTML, never authenticates real users and never contacts the application's API.
+Candidate and admin screens can be reviewed without creating real accounts.
+
+To rebuild the review fragment with Python's development-only `fonttools`
+package installed, run `python scripts/build-review.py --output /workspace/akber-impex-review.html`.
+The builder embeds the existing photograph and fonts, scopes the actual UI to
+the conversation, and adapts navigation/forms to local review actions. It does
+not modify the shipped frontend. The fragment is not a production deployment.
 
 ## Assets
 

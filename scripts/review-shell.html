@@ -1,0 +1,124 @@
+<div id="akber-impex-review">
+  <style>
+    #akber-impex-review{color-scheme:light;font:500 14px/1.5 Arial,sans-serif;color:#173f35;width:100%;min-width:0}
+    #akber-impex-review .review-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 100px 12px 0;margin-bottom:10px}
+    #akber-impex-review .review-controls strong{font-size:14px;letter-spacing:.5px;margin-right:auto}
+    #akber-impex-review .review-controls label{display:flex;gap:7px;align-items:center}
+    #akber-impex-review .review-controls select{font:inherit;min-height:40px;max-width:100%;padding:7px 24px 7px 10px;color:#173f35;background:#fff;border:1px solid #cbd8cf;border-radius:6px}
+    #akber-impex-review .review-note{font-size:12px;color:#63756b;margin:0 0 10px}
+    #akber-impex-review .review-stage{width:100%;min-width:0}
+    #akber-impex-review .review-product{display:block;width:100%;max-width:100%;margin:0 auto;container-type:inline-size;container-name:akber-review;position:relative;overflow:clip;background:#fafbf8}
+    #akber-impex-review[data-size="mobile"] .review-product{width:390px}
+    #akber-impex-review .review-error{padding:18px;background:#fff2ed;color:#80371e;font:400 14px/1.6 Arial,sans-serif}
+    @media(max-width:520px){#akber-impex-review .review-controls{padding-right:90px;gap:8px}#akber-impex-review .review-controls strong{width:100%}#akber-impex-review .review-controls label{flex-wrap:wrap}}
+  </style>
+  <div class="review-controls" aria-label="Website review controls">
+    <strong>AKBER IMPEX</strong>
+    <label>View <select data-review-view aria-label="Preview section"><option value="website">Website</option><option value="candidate">Candidate</option><option value="admin">Admin panel</option></select></label>
+    <label>Language <select data-review-language aria-label="Preview language"><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <label>Size <select data-review-size aria-label="Preview size"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></label>
+  </div>
+  <p class="review-note" data-review-note>Review only · Sample records · Changes stay in this preview</p>
+  <div class="review-stage"><div class="review-product" data-review-product></div></div>
+  <p class="review-error" data-review-error role="alert" hidden></p>
+  <script type="application/json" data-review-bundle>__AKBER_REVIEW_BUNDLE__</script>
+  <script>
+  (() => {
+    const root = document.getElementById('akber-impex-review');
+    if (!root) return;
+    const bundle = JSON.parse(root.querySelector('[data-review-bundle]').textContent);
+    const host = root.querySelector('[data-review-product]');
+    const shadow = host.attachShadow({mode:'open'});
+    const selectors = {view:root.querySelector('[data-review-view]'),language:root.querySelector('[data-review-language]'),size:root.querySelector('[data-review-size]')};
+    const errorBox = root.querySelector('[data-review-error]');
+    const fontStyle = document.createElement('style'); fontStyle.textContent = bundle.fonts; root.append(fontStyle);
+    let model, session, current = {mode:'website',lang:'ru',path:'/ru/'};
+    let dispose = () => {}, generation = 0;
+    const fail = error => { errorBox.hidden = false; errorBox.textContent = 'Preview could not open this view. ' + String(error?.message || error); };
+
+    function show(next, preserveSession = true) {
+      dispose(); const turn = ++generation; current = {...current,...next};
+      selectors.view.value = current.mode; selectors.language.value = current.lang;
+      root.querySelector('[data-review-note]').textContent = current.lang === 'ru' ? 'Только просмотр · Примерные записи · Изменения остаются в этом просмотре' : 'Review only · Sample records · Changes stay in this preview';
+      errorBox.hidden = true;
+      const abort = new AbortController(), observers = [], timers = new Set(), frames = new Set();
+      const body = document.createElement('div'); body.className = 'review-body'; body.lang = current.lang;
+      const descriptionMeta = document.createElement('meta'); descriptionMeta.name = 'description';
+      const style = document.createElement('style');
+      const isAdmin = current.mode === 'admin' || current.path.startsWith('/admin');
+      style.textContent = isAdmin ? bundle.adminCss : bundle.publicCss;
+      body.innerHTML = isAdmin ? bundle.adminBody : bundle.publicBody;
+      shadow.replaceChildren(style, body);
+      const schedule = (fn, ms, ...args) => { const id = setTimeout(() => {timers.delete(id);if(turn === generation) fn(...args);},ms); timers.add(id); return id; };
+      const scopedObserver = class extends MutationObserver {constructor(callback){super(callback);observers.push(this);}};
+      const scopedFrame = fn => {const id = requestAnimationFrame(time => {frames.delete(id);if(turn===generation) fn(time);});frames.add(id);return id;};
+      const listen = (target,type,callback,options) => target.addEventListener(type,callback,typeof options === 'boolean' ? {capture:options,signal:abort.signal} : {...options,signal:abort.signal});
+      // The conversation sandbox does not permit native form navigation. Deliver
+      // local submit events to the shipped UI; every request stays in memory.
+      const localSubmit = (event,form,button) => {
+        event.preventDefault();
+        if(form.method === 'dialog') {form.closest('dialog')?.close(button?.value || '');return;}
+        if(form.reportValidity()) form.dispatchEvent(new SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button || null}));
+      };
+      listen(shadow,'click',event => {
+        const button = event.target.closest?.('button,input[type="submit"]');
+        if(button?.form && button.type === 'submit' && !button.disabled) localSubmit(event,button.form,button);
+      },true);
+      listen(shadow,'keydown',event => {
+        if(event.key === 'Enter' && event.target.matches?.('input:not([type="file"]):not([type="checkbox"]):not([type="radio"])') && event.target.form) localSubmit(event,event.target.form,event.target.form.querySelector('button[type="submit"],button:not([type]),input[type="submit"]'));
+      },true);
+      const config = {...current,...(model ? {data:model} : {}),...(preserveSession && session !== undefined ? {session} : {})};
+      const bridge = payload => {
+        if(turn !== generation || !payload || typeof payload !== 'object') return;
+        if(payload.type === 'akber-review-error') {fail(payload.message || payload.error || 'Review action unavailable');return;}
+        if(!['akber-review-state','akber-review-navigate'].includes(payload.type)) return;
+        if(payload.data) model = payload.data;
+        if(Object.hasOwn(payload,'session')) session = payload.session;
+        const visibleLanguage = payload.path?.match(/^\/(ru|en)(?:\/|$)/)?.[1] || payload.lang;
+        if(visibleLanguage) {current.lang=visibleLanguage;selectors.language.value=visibleLanguage;}
+        if(payload.path) current.path=payload.path;
+        if(payload.type === 'akber-review-navigate') queueMicrotask(() => {if(turn===generation) show({path:payload.path,lang:payload.lang,mode:payload.mode});});
+      };
+      const viewWindow = {
+        __AKBER_REVIEW_CONFIG:config,
+        parent:{postMessage:bridge},
+        console,
+        print:() => window.print(),
+        addEventListener:(type,callback,options) => listen(window,type,callback,options),
+        removeEventListener:(...args) => window.removeEventListener(...args),
+        setTimeout:schedule, clearTimeout,
+        requestAnimationFrame:scopedFrame,cancelAnimationFrame,
+        getComputedStyle:window.getComputedStyle.bind(window),
+        matchMedia:window.matchMedia.bind(window),
+        scrollTo:() => host.scrollIntoView({block:'start',behavior:'auto'})
+      };
+      const viewDocument = {
+        body,documentElement:body,
+        querySelector:selector => selector === 'meta[name="description"]' ? descriptionMeta : shadow.querySelector(selector),
+        querySelectorAll:selector => shadow.querySelectorAll(selector),
+        getElementById:id => shadow.getElementById(id),
+        createElement:document.createElement.bind(document),
+        createElementNS:document.createElementNS.bind(document),
+        createTextNode:document.createTextNode.bind(document),
+        addEventListener:(type,callback,options) => listen(shadow,type,callback,options),
+        removeEventListener:(...args) => shadow.removeEventListener(...args)
+      };
+      Object.defineProperty(viewDocument,'cookie',{get:() => viewWindow.reviewCookie || 'akber_language='+current.lang,set:value => {viewWindow.reviewCookie=value;}});
+      Object.defineProperty(viewDocument,'title',{get:()=>'AKBER IMPEX',set:()=>{}});
+      viewWindow.document = viewDocument;
+      const bindings = ['window','document','location','history','localStorage','MutationObserver','setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame','reviewRequest'];
+      const execute = source => new Function(...bindings,source)(viewWindow,viewDocument,viewWindow.reviewLocation,viewWindow.reviewHistory,viewWindow.reviewStorage,scopedObserver,schedule,clearTimeout,scopedFrame,cancelAnimationFrame,viewWindow.reviewRequest);
+      dispose = () => {abort.abort();observers.forEach(observer=>observer.disconnect());timers.forEach(clearTimeout);frames.forEach(cancelAnimationFrame);};
+      try {
+        execute(bundle.adapter);
+        if(!isAdmin) execute(bundle.translations);
+        execute(isAdmin ? bundle.adminJs : bundle.publicJs);
+      } catch(error) {fail(error);}
+    }
+    selectors.view.addEventListener('change',() => {session=undefined;const mode=selectors.view.value;show({mode,path:mode==='admin'?'/admin#overview':mode==='candidate'?'/'+current.lang+'/account':'/'+current.lang+'/'},false);});
+    selectors.language.addEventListener('change',() => {const lang=selectors.language.value;show({lang,path:current.path.replace(/^\/(ru|en)(?=\/|$)/,'/'+lang)});});
+    selectors.size.addEventListener('change',() => {root.dataset.size=selectors.size.value;});
+    show(current,false);
+  })();
+  </script>
+</div>
