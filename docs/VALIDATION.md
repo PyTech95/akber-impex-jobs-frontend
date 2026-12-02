@@ -30,12 +30,23 @@ metadata replacement and unbounded concurrent Argon2 memory use on the smallest
 web service. The admin password field's DOM construction error was also fixed
 and covered by boot tests. Versionless scripts/styles revalidate across releases.
 
-## Deployment verification
+## Published CI verification
 
-GitHub Actions is configured to run the workflow suite with PostgreSQL 17 as
-well as SQLite. Results on the published commit must be checked before launch.
-The PostgreSQL job uses a dedicated test database and a new schema per workflow
-case; migration and rendering edge cases retain their isolated SQLite fixtures.
+GitHub Actions run [46955452800](https://github.com/PyTech95/akber-impex-jobs-frontend/actions/runs/46955452800)
+completed successfully for release-code commit
+`de854fdaebe198e20aad5baaf2d882467ee92014`:
+
+- The SQLite job passed all 27 Python tests, all 34 JavaScript UI tests, and
+  frontend syntax checks.
+- The PostgreSQL 17 job passed all 27 Python tests. The workflow cases use a
+  dedicated PostgreSQL test database with a new schema per case; migration and
+  rendering edge cases retain their isolated SQLite fixtures.
+
+The first PostgreSQL CI attempt stopped before test execution because its Docker
+health-check arguments used single quotes. Double-quoted arguments fixed the
+runner configuration; the successful run exercised the real PostgreSQL container.
+
+## Deployment verification
 
 The production Render web service/database have not been activated by this local
 validation. Final launch requires approval of the reviewed paid resource plan,
