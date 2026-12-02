@@ -1,0 +1,50 @@
+name: Recruitment platform quality
+on:
+  push:
+    branches: [feature/recruitment-platform, main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r requirements.lock
+      - run: npm ci
+      - run: node --check dist/app.js && node --check dist/admin.js && node --check dist/i18n.js
+      - run: python -m pytest tests -q
+      - run: npm run test:ui
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: akber_test
+          POSTGRES_PASSWORD: ci-only-not-a-production-password
+          POSTGRES_DB: akber_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U akber_test'
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://akber_test:ci-only-not-a-production-password@localhost:5432/akber_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.lock
+      - run: python -m pytest tests -q

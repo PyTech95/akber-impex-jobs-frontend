@@ -1,0 +1,15 @@
+{
+  "name": "akber-impex-recruitment-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bilingual recruitment platform with a Python backend",
+  "scripts": {
+    "dev": ".venv/bin/python scripts/dev.py",
+    "check:frontend": "node --check dist/app.js && node --check dist/admin.js && node --check dist/i18n.js",
+    "test:ui": "node --test tests/*_ui.test.cjs",
+    "test": ".venv/bin/python -m pytest tests -q && npm run test:ui"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  }
+}
