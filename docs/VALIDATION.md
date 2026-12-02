@@ -42,3 +42,9 @@ validation. Final launch requires approval of the reviewed paid resource plan,
 healthy deployment, initial administrator setup, company-approved public contact
 and privacy information, and checks on the final HTTPS origin. Mail delivery and
 custom domain DNS are not configured by source code alone.
+
+The first Render planning attempt returned `need_payment_info` for both proposed
+resources. The Blueprint record exists, but it has no provisioned resources and
+no applied sync. Add the account owner's billing information after approving the
+new recurring hosting cost, then re-plan and review the resulting changes before
+activation. The existing static demo remains on its original main commit.
