@@ -5,6 +5,50 @@ on one HTTPS origin. Render is optional and is not used by these instructions.
 The application stores accounts, applications and private uploaded files in
 PostgreSQL; keep that database separate from other client projects.
 
+
+## Install on the AKBER IMPEX Ubuntu VPS
+
+For a new installation on the Ubuntu 24.04 server that already runs Nginx,
+use the following commands as root. The two A records for `akberimpex.ru` and
+`www.akberimpex.ru` must point to this server. Replace `VPS_PUBLIC_IPV4` in the last
+command with the server's public IPv4 address.
+
+```bash
+git clone --branch feature/recruitment-platform --single-branch https://github.com/PyTech95/akber-impex-jobs-frontend.git /var/www/akber-impex
+cd /var/www/akber-impex
+bash scripts/deploy-vps.sh && bash scripts/enable-vps-https.sh VPS_PUBLIC_IPV4
+```
+
+The first script installs the application and checks its private health endpoint.
+It uses an isolated PostgreSQL database (`akber_impex`), a matching OS/database
+role (`akber_web`) with local socket authentication, a root-owned checkout, a
+virtual environment under `/var/lib/akber-impex`, and an unused loopback port
+in 8040–8060. Existing nonstandard database installations may need manual setup.
+Public HTTP initially exposes only the ACME challenge directory.
+
+The second script checks both names against the supplied IPv4 address and serves
+a temporary challenge at both names before requesting a certificate. If DNS is
+still propagating, rerun just the second script after the records resolve. A
+published AAAA record must also route HTTP to this server. On a new Certbot account,
+complete the prompts in your terminal. The script enables HTTPS, redirects
+`www` to the apex, and checks database health, both language pages and the setup page.
+
+On your own VPS terminal use `sed -n 's/^ADMIN_BOOTSTRAP_TOKEN=//p' /etc/akber-impex.env`
+to view the setup token, then open `https://akberimpex.ru/admin/setup` and
+create the administrator. Keep the token private. After checking company settings,
+privacy wording and the first vacancy, enable candidate signups:
+
+```bash
+sed -i '/^ADMIN_BOOTSTRAP_TOKEN=/d; s/^REGISTRATION_ENABLED=false$/REGISTRATION_ENABLED=true/' /etc/akber-impex.env
+systemctl restart akber-impex
+curl -fsS https://akberimpex.ru/healthz
+```
+
+On this installation the checkout is `/var/www/akber-impex` and the database
+role is `akber_web`. Back up the database before updating code. The first-install
+script resumes interrupted runs of the same release. The manual walkthrough below
+uses example resource names and supports other layouts.
+
 Examples below use the proposed names `akber-web` (Linux account),
 `akber_impex_app` (database role), `akber_impex` (database),
 `/opt/akber-impex` (checkout) and `akber-impex.service`. Check that these names and
