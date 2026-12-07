@@ -31,18 +31,20 @@ function Honeypot({ value, onChange }) {
 }
 
 const EMPTY_MESSAGE = {
-  name: '', email: '', phone: '', city: '', company: '', position: '', headcount: '', message: '', website: '',
+  name: '', email: '', phone: '', city: '', company: '', position: '', headcount: '', product: '', message: '', website: '',
 };
 
-/** Contact form (type="contact") and employer staffing request (type="employer"). */
-export function MessageForm({ type = 'contact', candidateCode = '' }) {
+/** Contact form (type="contact"), employer staffing request (type="employer")
+    and product enquiry (type="product"). */
+export function MessageForm({ type = 'contact', candidateCode = '', product = '' }) {
   const { t } = useI18n();
   const errorText = useErrorText();
-  const [values, setValues] = useState({ ...EMPTY_MESSAGE, candidate_code: candidateCode });
+  const [values, setValues] = useState({ ...EMPTY_MESSAGE, candidate_code: candidateCode, product });
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState({ busy: false, sent: false, error: '' });
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
   const employer = type === 'employer';
+  const enquiry = type === 'product';
 
   async function submit(event) {
     event.preventDefault();
@@ -60,7 +62,8 @@ export function MessageForm({ type = 'contact', candidateCode = '' }) {
   if (state.sent) {
     return (
       <Notice kind="ok">
-        <strong>{t('form.sent_title')}</strong> {employer ? t('form.sent_employer') : t('form.sent_contact')}
+        <strong>{t('form.sent_title')}</strong>{' '}
+        {employer ? t('form.sent_employer') : enquiry ? t('form.sent_product') : t('form.sent_contact')}
       </Notice>
     );
   }
@@ -79,9 +82,9 @@ export function MessageForm({ type = 'contact', candidateCode = '' }) {
         <Field label={t('form.phone')} optional>
           <input type="tel" value={values.phone} onChange={set('phone')} maxLength={40} autoComplete="tel" />
         </Field>
-        {employer ? (
-          <Field label={`${t('form.company')} *`}>
-            <input value={values.company} onChange={set('company')} required maxLength={160} autoComplete="organization" />
+        {employer || enquiry ? (
+          <Field label={employer ? `${t('form.company')} *` : t('form.company')} optional={enquiry}>
+            <input value={values.company} onChange={set('company')} required={employer} maxLength={160} autoComplete="organization" />
           </Field>
         ) : (
           <Field label={t('form.city')} optional>
@@ -104,8 +107,16 @@ export function MessageForm({ type = 'contact', candidateCode = '' }) {
           </Field>
         </>
       ) : null}
-      <Field label={employer ? t('form.conditions') : `${t('form.message')} *`} optional={employer}>
-        <textarea value={values.message} onChange={set('message')} required={!employer} maxLength={4000} />
+      {enquiry ? (
+        <Field label={`${t('form.product')} *`}>
+          <input value={values.product} onChange={set('product')} required maxLength={200} />
+        </Field>
+      ) : null}
+      <Field
+        label={employer ? t('form.conditions') : enquiry ? t('form.product_details') : `${t('form.message')} *`}
+        optional={employer || enquiry}
+      >
+        <textarea value={values.message} onChange={set('message')} required={!employer && !enquiry} maxLength={4000} />
       </Field>
       <Honeypot value={values.website} onChange={(website) => setValues((v) => ({ ...v, website }))} />
       <Consent checked={consent} onChange={setConsent} />
@@ -113,7 +124,7 @@ export function MessageForm({ type = 'contact', candidateCode = '' }) {
       <div className="row row--between">
         <button className="btn btn--primary" type="submit" disabled={state.busy}>
           <Send />
-          {state.busy ? t('common.sending') : employer ? t('form.submit_request') : t('form.submit_message')}
+          {state.busy ? t('common.sending') : employer ? t('form.submit_request') : enquiry ? t('form.submit_enquiry') : t('form.submit_message')}
         </button>
         <span className="small muted">{t('common.required_note')}</span>
       </div>

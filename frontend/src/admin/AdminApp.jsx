@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  Briefcase, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessageCircle, Settings, UserRound, FileText,
+  Briefcase, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessageCircle, Package, Settings, UserRound, FileText,
 } from 'lucide-react';
 import './admin.css';
 import { detectLang, I18nProvider, rememberLang, useI18n } from '../i18n/index.jsx';
@@ -14,6 +14,7 @@ import { CandidateEditor, CandidateList } from './Candidates.jsx';
 import Applications from './Applications.jsx';
 import Jobs from './Jobs.jsx';
 import Departments from './Departments.jsx';
+import Products from './Products.jsx';
 import Messages from './Messages.jsx';
 import { Content, AdminSettings } from './Content.jsx';
 
@@ -83,6 +84,7 @@ const NAV = [
   ['applications', 'applications', Inbox, 'applications_new'],
   ['jobs', 'jobs', Briefcase],
   ['departments', 'departments', Layers],
+  ['products', 'products', Package],
   ['messages', 'messages', MessageCircle, 'messages_new'],
   ['content', 'content', FileText],
   ['settings', 'settings', Settings],
@@ -150,6 +152,7 @@ function Shell() {
             <Route path="applications" element={<Applications />} />
             <Route path="jobs" element={<Jobs />} />
             <Route path="departments" element={<Departments />} />
+            <Route path="products" element={<Products />} />
             <Route path="messages" element={<Messages />} />
             <Route path="content" element={<Content />} />
             <Route path="settings" element={<AdminSettings />} />

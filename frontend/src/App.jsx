@@ -11,6 +11,7 @@ import Jobs from './pages/Jobs.jsx';
 import JobDetail from './pages/JobDetail.jsx';
 import Candidates, { CandidateDetail, Placed } from './pages/Candidates.jsx';
 import Contact from './pages/Contact.jsx';
+import Products from './pages/Products.jsx';
 import { About, Employers, NotFound, Privacy, Visa } from './pages/Info.jsx';
 import { Login, Register } from './pages/Auth.jsx';
 import Account from './pages/Account.jsx';
@@ -116,6 +117,7 @@ function AppRoutes() {
         <Route path="placed" element={<Placed />} />
         <Route path="visa" element={<Visa />} />
         <Route path="employers" element={<Employers />} />
+        <Route path="products" element={<Products />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
         <Route path="login" element={<Login />} />

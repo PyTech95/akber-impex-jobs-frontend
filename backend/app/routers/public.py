@@ -9,6 +9,7 @@ from ..db import get_db, now, oid, rx, ser, valid_email
 from ..schemas import MessageIn
 from ..seed import get_settings_doc, new_candidate
 from ..storage import candidate_photo_response, file_response, read_file, read_upload, store_resume
+from .catalog import is_public_product_image
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -155,11 +156,13 @@ def candidate_detail(candidate_id: str):
 
 @router.get("/files/{file_id}")
 def public_file(file_id: str):
-    """Only publish the current site image or a currently published candidate's photo."""
+    """Only publish the current site image, images of products shown on the
+    website, or a currently published candidate's photo."""
     db = get_db()
     if db.candidates.find_one({"photo_id": file_id, "site_section": {"$in": list(PUBLIC_SECTIONS)}}, {"_id": 1}):
         return candidate_photo_response(file_id)
-    if not db.settings.find_one({"_id": "site", "hero_image_id": file_id}, {"_id": 1}):
+    is_site_image = db.settings.find_one({"_id": "site", "hero_image_id": file_id}, {"_id": 1})
+    if not is_site_image and not is_public_product_image(file_id):
         raise HTTPException(status_code=404, detail="Not found", headers={"Cache-Control": "no-store"})
     found = read_file(file_id)
     if not found or found[3] != "image":

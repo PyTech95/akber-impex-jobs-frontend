@@ -8,6 +8,7 @@ import { CandidateCard, DeptCard, JobCard, PlacedCard } from '../components/card
 import { MessageForm } from '../components/forms.jsx';
 import { Empty, Faq, SectionHead } from '../components/ui.jsx';
 import { ContactDetails } from './Contact.jsx';
+import { ProductsTeaser } from './Products.jsx';
 
 function HeroRoute({ from, to }) {
   return (
@@ -298,6 +299,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Products the company supplies */}
+      <ProductsTeaser />
 
       {/* Already placed */}
       {placed.length ? (

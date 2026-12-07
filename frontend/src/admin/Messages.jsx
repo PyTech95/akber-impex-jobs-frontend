@@ -62,6 +62,7 @@ export default function Messages() {
             <option value="">{t('admin.msgs.all_types')}</option>
             <option value="contact">{t('admin.msgs.type_contact')}</option>
             <option value="employer">{t('admin.msgs.type_employer')}</option>
+            <option value="product">{t('admin.msgs.type_product')}</option>
           </select>
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label={t('admin.cand.status')}>
             <option value="">{t('admin.cand.all_statuses')}</option>
@@ -74,7 +75,7 @@ export default function Messages() {
             <div className="msg__head">
               <div>
                 <b>{m.name}</b>{' '}
-                <span className={`badge ${m.type === 'employer' ? 'badge--gold' : 'badge--blue'}`}>{t(`admin.msgs.type_${m.type}`)}</span>
+                <span className={`badge ${m.type === 'employer' ? 'badge--gold' : m.type === 'product' ? 'badge--green' : 'badge--blue'}`}>{t(`admin.msgs.type_${m.type}`)}</span>
                 <div className="msg__meta">
                   <a href={`mailto:${m.email}`}>{m.email}</a>
                   {m.phone ? <span>{m.phone}</span> : null}
@@ -102,6 +103,12 @@ export default function Messages() {
                     <Link to={`/admin/candidates?q=${encodeURIComponent(m.candidate_code)}`}>{m.candidate_code}</Link>
                   </span>
                 ) : null}
+              </div>
+            ) : null}
+            {m.type === 'product' ? (
+              <div className="msg__meta">
+                {m.product ? <span>{t('form.product')}: <b>{m.product}</b></span> : null}
+                {m.company ? <span>{t('form.company')}: <b>{m.company}</b></span> : null}
               </div>
             ) : null}
             {m.message ? <p className="msg__text">{m.message}</p> : null}

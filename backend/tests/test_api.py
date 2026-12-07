@@ -385,3 +385,83 @@ def test_settings_and_demo_cleanup(client, admin):
     stats = client.get("/api/public/site").json()["stats"]
     assert stats["jobs"] == 0 and stats["profiles"] == 0 and stats["placed"] == 0
     assert stats["departments"] == 7  # departments stay
+
+
+def test_product_catalogue(client, admin):
+    # the client's product list is loaded on first start
+    cats = client.get("/api/public/products").json()["categories"]
+    assert [c["name_en"] for c in cats] == [
+        "Vegetables", "Fruits", "Spices", "Powder spices", "Rice", "Pulses", "Medical supplies",
+    ]
+    assert len(cats[0]["products"]) == 12 and cats[0]["products"][0]["name_ru"] == "Зелёный перец чили"
+    assert cats[3]["products"] == [] and "100 g" in cats[3]["description_en"]
+    assert sum(len(c["products"]) for c in cats) == 54
+    assert client.get("/api/admin/product-categories").status_code == 401
+
+    # a new category with a product
+    r = client.post("/api/admin/product-categories", json={"name_ru": "Чай", "name_en": "Tea", "icon": "coffee"}, headers=admin)
+    cat = r.json()
+    assert r.status_code == 200 and cat["active"] and cat["order"] == 8 and cat["products"] == []
+    assert client.post("/api/admin/product-categories", json={"icon": "leaf"}, headers=admin).status_code == 400
+    r = client.post("/api/admin/products", json={"category_id": cat["id"], "name_ru": "Чёрный чай", "name_en": "Black tea"}, headers=admin)
+    prod = r.json()
+    assert r.status_code == 200 and prod["order"] == 1 and prod["active"]
+    assert client.post("/api/admin/products", json={"name_en": "No category"}, headers=admin).json()["detail"] == "category_required"
+    assert client.post("/api/admin/products", json={"category_id": "0" * 24, "name_en": "X"}, headers=admin).status_code == 404
+
+    # images
+    r = client.post(f"/api/admin/products/{prod['id']}/image", files={"file": ("tea.png", png_bytes(), "image/png")}, headers=admin)
+    image_id = r.json()["image_id"]
+    assert r.status_code == 200 and image_id
+    bad = client.post(f"/api/admin/products/{prod['id']}/image", files={"file": ("x.png", b"not an image", "image/png")}, headers=admin)
+    assert bad.status_code == 400 and bad.json()["detail"] == "image_type"
+    assert client.get(f"/api/public/files/{image_id}").headers["content-type"] == "image/jpeg"
+    r = client.post(f"/api/admin/product-categories/{cat['id']}/image", files={"file": ("c.png", png_bytes(), "image/png")}, headers=admin)
+    cat_image = r.json()["image_id"]
+    assert cat_image and client.get(f"/api/public/files/{cat_image}").status_code == 200
+    tea = client.get("/api/public/products").json()["categories"][-1]
+    assert tea["name_en"] == "Tea" and tea["image_id"] == cat_image and tea["products"][0]["image_id"] == image_id
+
+    # a hidden product, and its image, disappear from the website but not from the admin panel
+    assert client.put(f"/api/admin/products/{prod['id']}", json={"active": False}, headers=admin).json()["active"] is False
+    assert client.get("/api/public/products").json()["categories"][-1]["products"] == []
+    assert client.get(f"/api/public/files/{image_id}").status_code == 404
+    preview = client.get(f"/api/admin/products/{prod['id']}/image", headers=admin)
+    assert preview.status_code == 200 and "no-store" in preview.headers["cache-control"]
+    assert client.get(f"/api/admin/products/{prod['id']}/image").status_code == 401
+    client.put(f"/api/admin/products/{prod['id']}", json={"active": True}, headers=admin)
+    assert client.get(f"/api/public/files/{image_id}").status_code == 200
+
+    # a hidden category hides everything in it
+    client.put(f"/api/admin/product-categories/{cat['id']}", json={"active": False}, headers=admin)
+    assert len(client.get("/api/public/products").json()["categories"]) == 7
+    assert client.get(f"/api/public/files/{image_id}").status_code == 404
+    assert client.get(f"/api/public/files/{cat_image}").status_code == 404
+    assert client.get(f"/api/admin/product-categories/{cat['id']}/image", headers=admin).status_code == 200
+    tree = client.get("/api/admin/product-categories", headers=admin).json()["items"]
+    assert len(tree) == 8 and len(tree[-1]["products"]) == 1
+
+    # edit and move between categories
+    r = client.put(f"/api/admin/products/{prod['id']}", json={"name_en": "Assam black tea", "category_id": tree[0]["id"]}, headers=admin)
+    assert r.json()["name_en"] == "Assam black tea" and r.json()["name_ru"] == "Чёрный чай" and r.json()["category_id"] == tree[0]["id"]
+    assert len(client.get("/api/public/products").json()["categories"][0]["products"]) == 13
+    client.put(f"/api/admin/products/{prod['id']}", json={"category_id": cat["id"]}, headers=admin)
+    assert client.put(f"/api/admin/products/{prod['id']}", json={"name_ru": "", "name_en": ""}, headers=admin).status_code == 400
+    assert client.put(f"/api/admin/products/{prod['id']}", json={"category_id": "0" * 24}, headers=admin).status_code == 404
+
+    # delete
+    assert client.delete(f"/api/admin/product-categories/{cat['id']}/image", headers=admin).json()["image_id"] == ""
+    assert client.delete(f"/api/admin/product-categories/{cat['id']}", headers=admin).json() == {"ok": True, "products": 1}
+    assert client.get(f"/api/admin/products/{prod['id']}/image", headers=admin).status_code == 404
+    veg = client.get("/api/public/products").json()["categories"][0]["products"][0]
+    assert client.delete(f"/api/admin/products/{veg['id']}", headers=admin).status_code == 200
+    assert sum(len(c["products"]) for c in client.get("/api/public/products").json()["categories"]) == 53
+
+    # product enquiry from the website
+    r = client.post(
+        "/api/public/messages",
+        json={"type": "product", "name": "Buyer", "email": "buyer@example.com", "company": "Shop", "product": "Basmati rice", "message": "20 tonnes", "consent": True},
+    )
+    assert r.status_code == 200
+    items = client.get("/api/admin/messages", params={"type": "product"}, headers=admin).json()["items"]
+    assert len(items) == 1 and items[0]["product"] == "Basmati rice" and items[0]["status"] == "new"

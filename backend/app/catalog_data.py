@@ -1,0 +1,112 @@
+"""Product list supplied by the client (December 2026), in Russian and English.
+
+It is loaded once into an empty database (see `seed_products`). After that the
+catalogue is managed from the admin panel: Products.
+"""
+
+PRODUCT_CATALOG = [
+    {
+        "icon": "carrot",
+        "name_ru": "Овощи",
+        "name_en": "Vegetables",
+        "products": [
+            ("Зелёный перец чили", "Green chilli"),
+            ("Морковь", "Carrot"),
+            ("Томаты", "Tomato"),
+            ("Свёкла", "Beetroot"),
+            ("Цветная капуста", "Cauliflower"),
+            ("Белокочанная капуста", "Cabbage"),
+            ("Красный лук", "Red onion"),
+            ("Розовый лук", "Pink onion"),
+            ("Имбирь", "Ginger"),
+            ("Чеснок", "Garlic"),
+            ("Красный перец чили", "Red chilli"),
+            ("Баклажан", "Brinjal (eggplant)"),
+        ],
+    },
+    {
+        "icon": "apple",
+        "name_ru": "Фрукты",
+        "name_en": "Fruits",
+        "products": [
+            ("Яблоки", "Apple"),
+            ("Виноград", "Grapes"),
+            ("Киви", "Kiwi"),
+            ("Бананы", "Banana"),
+            ("Гранат", "Pomegranate"),
+            ("Манго", "Mango"),
+            ("Апельсины", "Orange"),
+            ("Авокадо", "Avocado"),
+            ("Ананас", "Pineapple"),
+            ("Гуава", "Guava"),
+            ("Арбуз", "Watermelon"),
+        ],
+    },
+    {
+        "icon": "leaf",
+        "name_ru": "Специи",
+        "name_en": "Spices",
+        "products": [
+            ("Индийские специи", "Indian spices"),
+            ("Гвоздика", "Cloves"),
+            ("Корица в палочках (далчини)", "Cinnamon sticks (dalchini)"),
+            ("Сушёный имбирь", "Dry ginger"),
+            ("Зелёный кардамон", "Green cardamom"),
+            ("Семена кумина (зира)", "Cumin seeds"),
+            ("Лавровый лист", "Bay leaves"),
+            ("Куркума", "Turmeric"),
+            ("Бадьян (звёздчатый анис)", "Star anise"),
+            ("Органическая куркума (корневища)", "Organic turmeric fingers"),
+            ("Чёрный перец", "Black pepper"),
+            ("Красный перец чили", "Red chilli"),
+            ("Семена кориандра", "Coriander seeds"),
+        ],
+    },
+    {
+        "icon": "bowl",
+        "name_ru": "Молотые специи",
+        "name_en": "Powder spices",
+        "description_ru": "Все специи доступны в молотом виде в упаковках по 100, 250, 400 и 500 г.",
+        "description_en": "All spices are available as powder in packs of 100 g, 250 g, 400 g and 500 g.",
+        "products": [],
+    },
+    {
+        "icon": "wheat",
+        "name_ru": "Рис",
+        "name_en": "Rice",
+        "products": [
+            ("Рис басмати", "Basmati rice"),
+            ("Рис сона масури", "Sona Masoori rice"),
+            ("Длиннозёрный рис", "Long grain rice"),
+            ("Пропаренный рис", "Parboiled rice"),
+            ("Кукуруза и отруби на корм скоту", "Maize and bran for cattle"),
+            ("Рис стим (обработанный паром)", "Steam rice"),
+        ],
+    },
+    {
+        "icon": "bean",
+        "name_ru": "Бобовые",
+        "name_en": "Pulses",
+        "products": [
+            ("Красная чечевица", "Red lentils"),
+            ("Семена горчицы", "Mustard seeds"),
+            ("Колотая зелёная чечевица", "Split green lentils"),
+            ("Жёлтая чечевица", "Yellow lentils"),
+            ("Индийские бобовые", "Indian pulses"),
+        ],
+    },
+    {
+        "icon": "medical",
+        "name_ru": "Медицинские изделия",
+        "name_en": "Medical supplies",
+        "products": [
+            ("Перчатки", "Gloves"),
+            ("Маски", "Masks"),
+            ("Защитные халаты", "Protective gowns"),
+            ("Защитные щитки для глаз", "Protective eye shields"),
+            ("Бахилы", "Protective shoe covers"),
+            ("Одноразовые изделия", "Disposable items"),
+            ("Стерильные шприцы", "Sterile syringes"),
+        ],
+    },
+]

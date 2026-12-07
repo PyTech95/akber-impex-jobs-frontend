@@ -111,8 +111,30 @@ class DepartmentIn(BaseModel):
     active: Optional[bool] = None
 
 
+class ProductCategoryIn(BaseModel):
+    """A main heading of the product catalogue, e.g. Vegetables."""
+    name_ru: Optional[str] = Field(None, max_length=120)
+    name_en: Optional[str] = Field(None, max_length=120)
+    description_ru: Optional[str] = Field(None, max_length=600)
+    description_en: Optional[str] = Field(None, max_length=600)
+    icon: Optional[str] = Field(None, max_length=40)
+    order: Optional[int] = Field(None, ge=0, le=9999)
+    active: Optional[bool] = None
+
+
+class ProductIn(BaseModel):
+    """A product inside a category, e.g. Carrot."""
+    category_id: Optional[str] = Field(None, max_length=40)
+    name_ru: Optional[str] = Field(None, max_length=160)
+    name_en: Optional[str] = Field(None, max_length=160)
+    description_ru: Optional[str] = Field(None, max_length=600)
+    description_en: Optional[str] = Field(None, max_length=600)
+    order: Optional[int] = Field(None, ge=0, le=9999)
+    active: Optional[bool] = None
+
+
 class MessageIn(BaseModel):
-    type: Literal["contact", "employer"] = "contact"
+    type: Literal["contact", "employer", "product"] = "contact"
     name: str = Field(min_length=2, max_length=120)
     email: str = Field(max_length=160)
     phone: str = Field(default="", max_length=40)
@@ -121,6 +143,7 @@ class MessageIn(BaseModel):
     position: str = Field(default="", max_length=160)
     headcount: str = Field(default="", max_length=40)
     candidate_code: str = Field(default="", max_length=20)
+    product: str = Field(default="", max_length=200)  # product enquiries
     message: str = Field(default="", max_length=4000)
     consent: bool = False
     website: str = Field(default="", max_length=200)  # honeypot, must stay empty

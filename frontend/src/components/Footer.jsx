@@ -35,7 +35,7 @@ export default function Footer() {
           <div>
             <h4>{t('footer.company')}</h4>
             <ul className="plain">
-              {NAV_ITEMS.filter(([key]) => ['candidates', 'employers', 'about', 'contact'].includes(key)).map(
+              {NAV_ITEMS.filter(([key]) => ['candidates', 'employers', 'products', 'about', 'contact'].includes(key)).map(
                 ([key, path]) => (
                   <li key={key}><Link to={link(path)}>{t(`nav.${key}`)}</Link></li>
                 ),
