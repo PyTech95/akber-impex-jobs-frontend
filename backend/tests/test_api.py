@@ -171,8 +171,12 @@ def test_admin_candidate_management(client, admin):
     r = client.post(f"/api/admin/candidates/{cid}/photo", files={"file": ("p.png", b"not an image", "image/png")}, headers=admin)
     assert r.status_code == 400 and r.json()["detail"] == "image_type"
 
-    # photo is public, resume is not
-    assert client.get(f"/api/public/files/{photo_id}").headers["content-type"] == "image/jpeg"
+    # A hidden candidate's uploads are available only to authorised viewers.
+    assert client.get(f"/api/public/files/{photo_id}").status_code == 404
+    assert client.get(f"/api/admin/candidates/{cid}/photo").status_code == 401
+    preview = client.get(f"/api/admin/candidates/{cid}/photo", headers=admin)
+    assert preview.status_code == 200 and preview.headers["content-type"] == "image/jpeg"
+    assert "no-store" in preview.headers["cache-control"]
     resume_id = client.get(f"/api/admin/candidates/{cid}", headers=admin).json()["resume_id"]
     assert client.get(f"/api/public/files/{resume_id}").status_code == 404
 
@@ -181,6 +185,9 @@ def test_admin_candidate_management(client, admin):
     # publish and feature
     r = client.put(f"/api/admin/candidates/{cid}", json={"site_section": "profiles", "featured": True}, headers=admin)
     assert r.json()["site_section"] == "profiles" and r.json()["position_en"] == "Steel Fixer"
+    published_photo = client.get(f"/api/public/files/{photo_id}")
+    assert published_photo.status_code == 200 and published_photo.content == preview.content
+    assert "no-store" in published_photo.headers["cache-control"]
     pub = client.get(f"/api/public/candidates/{cid}").json()
     assert pub["name"] == "Нагендра Кумар" and pub["featured"] and "notes" not in pub
     assert len(client.get("/api/public/candidates", params={"featured": "true"}).json()["items"]) == 5
@@ -208,6 +215,11 @@ def test_admin_candidate_management(client, admin):
     # filters
     assert client.get("/api/admin/candidates", params={"section": "placed"}, headers=admin).json()["total"] == 5
     assert client.get("/api/admin/candidates", params={"status": "placed", "department": deps[0]["id"]}, headers=admin).json()["total"] == 3
+
+    assert client.get(f"/api/public/files/{photo_id}").status_code == 200
+    assert client.put(f"/api/admin/candidates/{cid}", json={"site_section": "hidden"}, headers=admin).status_code == 200
+    assert client.get(f"/api/public/files/{photo_id}").status_code == 404
+    assert client.get(f"/api/admin/candidates/{cid}/photo", headers=admin).content == preview.content
 
     # delete removes files too
     assert client.delete(f"/api/admin/candidates/{cid}", headers=admin).status_code == 200
@@ -301,6 +313,16 @@ def test_candidate_account(client, admin):
     assert client.get("/api/me/resume", headers=me).content == PDF
     r = client.post("/api/me/photo", files={"file": ("me.png", png_bytes(), "image/png")}, headers=me)
     assert r.status_code == 200 and r.json()["photo_id"]
+    cid = profile["id"]
+    own_photo = client.get("/api/me/photo", headers=me)
+    assert own_photo.status_code == 200 and own_photo.headers["content-type"] == "image/jpeg"
+    assert "no-store" in own_photo.headers["cache-control"]
+    assert client.get("/api/me/photo").status_code == 401
+    assert client.get(f"/api/public/files/{r.json()['photo_id']}").status_code == 404
+    assert client.get(f"/api/admin/candidates/{cid}/photo", headers=me).status_code == 403
+    assert client.get(f"/api/admin/candidates/{cid}/photo", headers=admin).content == own_photo.content
+    other = client.post("/api/auth/register", json={**reg, "email": "other@example.com"}).json()
+    assert client.get("/api/me/photo", headers={"Authorization": f"Bearer {other['token']}"}).status_code == 404
     assert client.post("/api/me/applications", json={"job_id": job["id"], "message": "Hi"}, headers=me).status_code == 200
     assert client.post("/api/me/applications", json={"job_id": job["id"]}, headers=me).json()["detail"] == "already_applied"
     mine = client.get("/api/me/applications", headers=me).json()["items"]

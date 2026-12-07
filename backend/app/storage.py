@@ -112,6 +112,17 @@ def delete_file(file_id: Optional[str]) -> None:
         pass
 
 
+def candidate_photo_response(photo_id: Optional[str]) -> Response:
+    found = read_file(photo_id)
+    if not found or found[3] != "photo":
+        raise HTTPException(status_code=404, detail="Not found", headers={"Cache-Control": "no-store"})
+    data, filename, content_type, _ = found
+    response = file_response(data, filename, content_type, inline=True)
+    # Publication can be withdrawn, including for a previously public photo.
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 def file_response(
     data: bytes, filename: str, content_type: str, inline: bool = False, cache: bool = False
 ) -> Response:

@@ -8,7 +8,7 @@ from ..config import settings
 from ..db import get_db, now, oid, rx, ser, valid_email
 from ..schemas import MessageIn
 from ..seed import get_settings_doc, new_candidate
-from ..storage import file_response, read_file, read_upload, store_resume
+from ..storage import candidate_photo_response, file_response, read_file, read_upload, store_resume
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -150,9 +150,14 @@ def candidate_detail(candidate_id: str):
 
 @router.get("/files/{file_id}")
 def public_file(file_id: str):
-    """Photos and site images only. Resumes are never served from here."""
+    """Only publish the current site image or a currently published candidate's photo."""
+    db = get_db()
+    if db.candidates.find_one({"photo_id": file_id, "site_section": {"$in": list(PUBLIC_SECTIONS)}}, {"_id": 1}):
+        return candidate_photo_response(file_id)
+    if not db.settings.find_one({"_id": "site", "hero_image_id": file_id}, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Not found", headers={"Cache-Control": "no-store"})
     found = read_file(file_id)
-    if not found or found[3] not in ("photo", "image"):
+    if not found or found[3] != "image":
         raise HTTPException(status_code=404, detail="Not found")
     data, name, content_type, _ = found
     return file_response(data, name, content_type, inline=True, cache=True)

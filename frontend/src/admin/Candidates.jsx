@@ -156,7 +156,7 @@ export function CandidateList() {
                 <tr key={c.id}>
                   <td>
                     <div className="who">
-                      <Avatar name={c.full_name} photoId={c.photo_id} size="sm" />
+                      <Avatar name={c.full_name} photoId={c.photo_id} privatePath={`/api/admin/candidates/${c.id}/photo`} size="sm" />
                       <div>
                         <Link className="link" to={`/admin/candidates/${c.id}`}>{c.full_name}</Link>
                         <small>{c.code}{c.email ? ` · ${c.email}` : ''}{c.demo ? ` · ${t('common.demo')}` : ''}</small>
@@ -505,7 +505,7 @@ export function CandidateEditor() {
             <div className="adm-card__head"><h2>{t('admin.cand.sec_files')}</h2></div>
             <div className="adm-card__body adm-form">
               <div className="row" style={{ gap: 14 }}>
-                <Avatar name={form.full_name} photoId={candidate?.photo_id} />
+                <Avatar name={form.full_name} photoId={candidate?.photo_id} privatePath={`/api/admin/candidates/${candidate?.id}/photo`} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Field label={t('admin.cand.photo')}>
                     <input ref={photoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadFile('photo', e.target.files?.[0])} />
