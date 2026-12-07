@@ -1,0 +1,398 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Check, FileCheck, MapPin, Plane, Search, Users } from 'lucide-react';
+import { useI18n, usePageMeta } from '../i18n/index.jsx';
+import { useSite } from '../lib/site.jsx';
+import { api, fileUrl } from '../lib/api.js';
+import { CandidateCard, DeptCard, JobCard, PlacedCard } from '../components/cards.jsx';
+import { MessageForm } from '../components/forms.jsx';
+import { Empty, Faq, SectionHead } from '../components/ui.jsx';
+import { ContactDetails } from './Contact.jsx';
+
+function HeroRoute({ from, to }) {
+  return (
+    <svg className="hero__route" viewBox="0 0 560 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="rgba(255,255,255,0.07)">
+        <circle cx="430" cy="112" r="110" />
+        <circle cx="430" cy="112" r="200" />
+        <circle cx="430" cy="112" r="290" />
+        <circle cx="430" cy="112" r="380" />
+        <circle cx="430" cy="112" r="470" />
+      </g>
+      <path d="M128 200 C 190 86, 326 66, 430 112" fill="none" stroke="#dce8bb" strokeWidth="1.6" strokeDasharray="2 9" strokeLinecap="round" />
+      <circle cx="128" cy="200" r="18" fill="rgba(220,232,187,0.14)" />
+      <circle cx="128" cy="200" r="5.5" fill="#dce8bb" />
+      <circle cx="430" cy="112" r="24" fill="rgba(189,157,99,0.22)" />
+      <circle cx="430" cy="112" r="6.5" fill="#bd9d63" />
+      <g fill="rgba(255,255,255,0.8)" fontSize="12" fontWeight="700" letterSpacing="2.4" textAnchor="middle">
+        <text x="128" y="236">{from.toUpperCase()}</text>
+        <text x="430" y="162">{to.toUpperCase()}</text>
+      </g>
+    </svg>
+  );
+}
+
+function JobSearch({ cities }) {
+  const { t, tr, link, lang } = useI18n();
+  const { departments } = useSite();
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [city, setCity] = useState('');
+  const [department, setDepartment] = useState('');
+
+  function submit(event) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (city) params.set('city', city);
+    if (department) params.set('department', department);
+    const qs = params.toString();
+    navigate(link(`/jobs${qs ? `?${qs}` : ''}`));
+  }
+
+  return (
+    <form className="job-search" onSubmit={submit} role="search">
+      <label className="control">
+        <Search />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('jobs.keyword')} aria-label={t('jobs.keyword')} />
+      </label>
+      <label className="control">
+        <select value={city} onChange={(e) => setCity(e.target.value)} aria-label={t('jobs.city')}>
+          <option value="">{t('jobs.all_cities')}</option>
+          {cities.map((c) => (
+            <option key={c.en} value={c.en}>{c[lang] || c.en}</option>
+          ))}
+        </select>
+      </label>
+      <label className="control">
+        <select value={department} onChange={(e) => setDepartment(e.target.value)} aria-label={t('jobs.department')}>
+          <option value="">{t('jobs.all_departments')}</option>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>{tr(d, 'name')}</option>
+          ))}
+        </select>
+      </label>
+      <button className="btn btn--primary" type="submit">{t('common.search')}</button>
+    </form>
+  );
+}
+
+export default function Home() {
+  const { t, tr, link } = useI18n();
+  const { settings, departments, stats } = useSite();
+  usePageMeta('', '');
+
+  const [jobs, setJobs] = useState({ items: [], cities: [] });
+  const [featured, setFeatured] = useState([]);
+  const [placed, setPlaced] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/api/public/jobs', { limit: 4 }).then((data) => active && setJobs(data)).catch(() => {});
+    api
+      .get('/api/public/candidates', { featured: true, limit: 4 })
+      .then((data) => {
+        if (data.items.length) return data;
+        return api.get('/api/public/candidates', { limit: 4 });
+      })
+      .then((data) => active && setFeatured(data.items))
+      .catch(() => {});
+    api.get('/api/public/candidates', { section: 'placed', limit: 4 }).then((data) => active && setPlaced(data.items)).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const heroPhoto = settings.hero_image_id ? fileUrl(settings.hero_image_id) : '';
+  const employerSteps = t('home.employers.steps');
+  const statItems = [
+    [stats.jobs, t('home.stats.jobs')],
+    [stats.profiles, t('home.stats.profiles')],
+    [stats.placed, t('home.stats.placed')],
+    [stats.departments, t('home.stats.departments')],
+  ];
+
+  return (
+    <>
+      {/* Hero */}
+      <section className="hero">
+        <div className="container">
+          <div className="hero__grid">
+            <div className="hero__copy">
+              <p className="eyebrow">{t('home.hero.eyebrow')}</p>
+              <h1 className="h1">
+                {t('home.hero.title1')}
+                <br />
+                <span className="soft">{t('home.hero.title2')}</span>
+              </h1>
+              <p className="lead">{t('home.hero.lead')}</p>
+              <div className="hero__actions">
+                <Link className="btn btn--primary" to={link('/jobs')}>{t('home.hero.cta_jobs')}</Link>
+                <Link className="text-link" to={link('/employers')}>
+                  {t('home.hero.cta_hire')}
+                  <ArrowRight />
+                </Link>
+              </div>
+              <div className="hero__note">
+                <span className="hero__note-icon"><Users size={18} /></span>
+                <span>
+                  {t('home.hero.note1')}
+                  <br />
+                  {t('home.hero.note2')}
+                </span>
+              </div>
+            </div>
+            <div className={`hero__visual ${heroPhoto ? 'hero__visual--photo' : ''}`}>
+              {heroPhoto ? (
+                <img className="hero__photo" src={heroPhoto} alt="" />
+              ) : (
+                <HeroRoute from={t('home.hero.route_from')} to={t('home.hero.route_to')} />
+              )}
+              {tr(settings, 'address') ? (
+                <span className="hero__chip"><MapPin />{tr(settings, 'address')}</span>
+              ) : null}
+              <div className="hero__caption">
+                <span className="eyebrow">{t('home.hero.card_eyebrow')}</span>
+                <p>
+                  {t('home.hero.card_title1')}
+                  <br />
+                  {t('home.hero.card_title2')}
+                </p>
+              </div>
+              <div className="hero__float">
+                <span className="hero__float-icon"><Plane size={19} /></span>
+                <span>
+                  <strong>{t('home.hero.float1')}</strong>
+                  {t('home.hero.float2')}
+                </span>
+              </div>
+            </div>
+          </div>
+          <ul className="plain hero__checks">
+            {t('home.hero.checks').map((item) => (
+              <li key={item}><Check />{item}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Numbers, counted live from the database */}
+      <section className="section--tight" style={{ paddingTop: 12 }}>
+        <div className="container">
+          <div className="stats">
+            {statItems.map(([value, label]) => (
+              <div className="stat" key={label}>
+                <div className="stat__value">{value}</div>
+                <div className="stat__label">{label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Departments */}
+      {departments.length ? (
+        <section className="section" id="departments">
+          <div className="container">
+            <SectionHead
+              eyebrow={t('home.departments.eyebrow')}
+              title={t('home.departments.title1')}
+              soft={t('home.departments.title2')}
+              lead={t('home.departments.lead')}
+            />
+            <div className="grid grid--4">
+              {departments.map((dept) => (
+                <DeptCard key={dept.id} dept={dept} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Vacancies */}
+      <section className="section section--mist" id="jobs">
+        <div className="container">
+          <SectionHead
+            eyebrow={t('home.jobs.eyebrow')}
+            title={t('home.jobs.title1')}
+            soft={t('home.jobs.title2')}
+            lead={t('home.jobs.lead')}
+            action={
+              <Link className="text-link" to={link('/jobs')}>
+                {t('home.jobs.all')}
+                <ArrowRight />
+              </Link>
+            }
+          />
+          <JobSearch cities={jobs.cities} />
+          {jobs.items.length ? (
+            <div className="job-list">
+              {jobs.items.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          ) : (
+            <Empty title={t('jobs.empty_title')} text={t('jobs.empty_text')}>
+              <Link className="btn btn--primary" to={link('/jobs#resume')}>{t('jobs.send_resume')}</Link>
+            </Empty>
+          )}
+        </div>
+      </section>
+
+      {/* Featured candidate profiles */}
+      {featured.length ? (
+        <section className="section" id="candidates">
+          <div className="container">
+            <SectionHead
+              eyebrow={t('home.candidates.eyebrow')}
+              title={t('home.candidates.title1')}
+              soft={t('home.candidates.title2')}
+              lead={t('home.candidates.lead')}
+              action={
+                <Link className="text-link" to={link('/candidates')}>
+                  {t('home.candidates.all')}
+                  <ArrowRight />
+                </Link>
+              }
+            />
+            <div className="grid grid--4">
+              {featured.map((candidate) => (
+                <CandidateCard key={candidate.id} candidate={candidate} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Employers */}
+      <section className="section section--deep" id="employers">
+        <div className="container split">
+          <div>
+            <p className="eyebrow">{t('home.employers.eyebrow')}</p>
+            <h2 className="h2">
+              {t('home.employers.title1')}
+              <br />
+              <span style={{ color: 'var(--lime)' }}>{t('home.employers.title2')}</span>
+            </h2>
+            <p className="lead">{t('home.employers.text')}</p>
+            <p style={{ paddingTop: 10 }}>
+              <Link className="btn btn--light" to={link('/employers')}>
+                {t('home.employers.cta')}
+                <ArrowRight />
+              </Link>
+            </p>
+          </div>
+          <div className="dark-steps">
+            <div className="dark-steps__label">{t('home.employers.steps_label')}</div>
+            <ol className="plain">
+              {employerSteps.map((step, index) => (
+                <li key={step.title}>
+                  <span className="dark-steps__num">0{index + 1}</span>
+                  <div>
+                    <h3>{step.title}</h3>
+                    <p>{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* Already placed */}
+      {placed.length ? (
+        <section className="section" id="placed">
+          <div className="container">
+            <SectionHead
+              eyebrow={t('home.placed.eyebrow')}
+              title={t('home.placed.title1')}
+              soft={t('home.placed.title2')}
+              lead={t('home.placed.lead')}
+              action={
+                <Link className="text-link" to={link('/placed')}>
+                  {t('home.placed.all')}
+                  <ArrowRight />
+                </Link>
+              }
+            />
+            <div className="grid grid--4">
+              {placed.map((candidate) => (
+                <PlacedCard key={candidate.id} candidate={candidate} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Visa and relocation */}
+      {settings.visa_steps?.length ? (
+        <section className="section section--mist" id="visa">
+          <div className="container">
+            <SectionHead
+              eyebrow={t('home.visa.eyebrow')}
+              title={t('home.visa.title1')}
+              soft={t('home.visa.title2')}
+              lead={t('home.visa.lead')}
+              action={
+                <Link className="text-link" to={link('/visa')}>
+                  {t('home.visa.more')}
+                  <ArrowRight />
+                </Link>
+              }
+            />
+            <ol className="plain steps">
+              {settings.visa_steps.slice(0, 4).map((step, index) => (
+                <li key={index}>
+                  <span className="steps__num">0{index + 1}</span>
+                  <h3>{tr(step, 'title')}</h3>
+                  <p>{tr(step, 'text')}</p>
+                </li>
+              ))}
+            </ol>
+            {settings.visa_steps.length > 4 ? (
+              <p className="small muted" style={{ marginTop: 26, display: 'flex', alignItems: 'center', gap: 9 }}>
+                <FileCheck size={16} />
+                {t('home.visa.and_more', { n: settings.visa_steps.length - 4 })}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* FAQ */}
+      {settings.faqs?.length ? (
+        <section className="section" id="faq">
+          <div className="container split">
+            <div>
+              <p className="eyebrow">{t('home.faq.eyebrow')}</p>
+              <h2 className="h2">{t('home.faq.title')}</h2>
+              <p className="lead">{t('home.faq.lead')}</p>
+            </div>
+            <Faq items={settings.faqs} />
+          </div>
+        </section>
+      ) : null}
+
+      {/* Contact */}
+      <section className="section section--mist" id="contact">
+        <div className="container split">
+          <div>
+            <p className="eyebrow">{t('home.contact.eyebrow')}</p>
+            <h2 className="h2">
+              {t('home.contact.title1')}
+              <br />
+              <span className="soft">{t('home.contact.title2')}</span>
+            </h2>
+            <p className="lead">{t('home.contact.lead')}</p>
+            <div style={{ paddingTop: 12 }}>
+              <ContactDetails />
+            </div>
+          </div>
+          <div className="panel">
+            <MessageForm type="contact" />
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

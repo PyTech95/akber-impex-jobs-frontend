@@ -1,0 +1,349 @@
+"""End-to-end API tests. They run against an in-memory MongoDB (mongomock),
+so no database server is needed:
+
+    pip install -r requirements-dev.txt
+    pytest
+"""
+import io
+import os
+import zipfile
+
+os.environ["ADMIN_EMAIL"] = "admin@test.local"
+os.environ["ADMIN_PASSWORD"] = "test-admin-pass"
+os.environ["JWT_SECRET"] = "test-secret-key-test-secret-key-test-secret"
+os.environ["SEED_DEMO_DATA"] = "true"
+os.environ["FRONTEND_DIST"] = "/nonexistent"
+
+import mongomock  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from mongomock.gridfs import enable_gridfs_integration  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from app import db as app_db  # noqa: E402
+from app.main import app  # noqa: E402
+
+enable_gridfs_integration()
+
+PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+
+
+def png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 48), (23, 63, 53)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.fixture(scope="module")
+def client():
+    app_db.set_client(mongomock.MongoClient(tz_aware=True))
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(scope="module")
+def admin(client):
+    r = client.post("/api/auth/login", json={"email": "admin@test.local", "password": "test-admin-pass"})
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["role"] == "admin"
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_health_and_seed(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+    site = client.get("/api/public/site").json()
+    assert site["stats"]["departments"] == 7
+    assert site["stats"]["jobs"] == 8
+    assert site["stats"]["profiles"] == 8
+    assert site["stats"]["placed"] == 4
+    assert len(site["settings"]["visa_steps"]) == 7
+    assert site["departments"][0]["name_en"] == "Construction"
+
+
+def test_public_jobs_and_filters(client):
+    all_jobs = client.get("/api/public/jobs").json()
+    assert all_jobs["total"] == 8 and len(all_jobs["cities"]) >= 6
+    moscow = client.get("/api/public/jobs", params={"city": "Moscow"}).json()
+    assert moscow["total"] == 2
+    moscow_ru = client.get("/api/public/jobs", params={"city": "Москва"}).json()
+    assert moscow_ru["total"] == 2
+    search = client.get("/api/public/jobs", params={"q": "сварщик"}).json()
+    assert search["total"] == 1
+    job = client.get(f"/api/public/jobs/{search['items'][0]['id']}").json()
+    assert job["title_en"] == "MIG/MAG Welder"
+    assert client.get("/api/public/jobs/not-an-id").status_code == 404
+    # regex characters in the search box must not break the query
+    assert client.get("/api/public/jobs", params={"q": "(.*"}).status_code == 200
+
+
+def test_public_candidates_hide_private_data(client):
+    profiles = client.get("/api/public/candidates").json()["items"]
+    assert len(profiles) == 8
+    for p in profiles:
+        assert "email" not in p and "phone" not in p and "notes" not in p and "resume_id" not in p
+    featured = client.get("/api/public/candidates", params={"featured": "true"}).json()["items"]
+    assert len(featured) == 4
+    placed = client.get("/api/public/candidates", params={"section": "placed"}).json()["items"]
+    assert len(placed) == 4 and placed[0]["placed_city_en"]
+    detail = client.get(f"/api/public/candidates/{profiles[0]['id']}")
+    assert detail.status_code == 200 and "email" not in detail.json()
+
+
+def test_admin_requires_login(client):
+    assert client.get("/api/admin/dashboard").status_code == 401
+    assert client.get("/api/admin/candidates", headers={"Authorization": "Bearer nope"}).status_code == 401
+    bad = client.post("/api/auth/login", json={"email": "admin@test.local", "password": "wrong"})
+    assert bad.status_code == 401 and bad.json()["detail"] == "invalid_credentials"
+
+
+def test_guest_application_flow(client, admin):
+    job = client.get("/api/public/jobs", params={"q": "Cook"}).json()["items"][0]
+    form = {
+        "name": "Rohit Das", "email": "Rohit.Das@Example.com", "phone": "+91 00000 00000",
+        "city": "Patna", "message": "Ready to relocate", "job_id": job["id"], "lang": "en",
+        "consent": "true",
+    }
+    # consent is required
+    r = client.post("/api/public/apply", data={**form, "consent": "false"}, files={"resume": ("cv.pdf", PDF, "application/pdf")})
+    assert r.status_code == 400 and r.json()["detail"] == "consent_required"
+    # a renamed non-document is rejected
+    r = client.post("/api/public/apply", data=form, files={"resume": ("cv.pdf", b"MZ not a pdf", "application/pdf")})
+    assert r.status_code == 400 and r.json()["detail"] == "resume_type"
+    r = client.post("/api/public/apply", data=form, files={"resume": ("virus.exe", b"MZ", "application/octet-stream")})
+    assert r.status_code == 400
+    # a valid application
+    r = client.post("/api/public/apply", data=form, files={"resume": ("Rohit CV.pdf", PDF, "application/pdf")})
+    assert r.status_code == 200, r.text
+
+    apps = client.get("/api/admin/applications", headers=admin).json()
+    assert apps["total"] == 1
+    a = apps["items"][0]
+    assert a["email"] == "rohit.das@example.com" and a["job_title_en"] == "Hot Kitchen Cook"
+    assert a["has_resume"] and a["candidate_code"].startswith("AI-")
+
+    # the applicant is now a candidate profile, hidden from the website
+    found = client.get("/api/admin/candidates", params={"q": "Rohit"}, headers=admin).json()
+    assert found["total"] == 1
+    c = found["items"][0]
+    assert c["source"] == "website" and c["site_section"] == "hidden" and c["resume_name"] == "Rohit CV.pdf"
+    assert c["position_en"] == "Hot Kitchen Cook" and c["department_id"] == job["department_id"]
+
+    resume = client.get(f"/api/admin/applications/{a['id']}/resume", headers=admin)
+    assert resume.status_code == 200 and resume.content == PDF
+    assert "attachment" in resume.headers["content-disposition"]
+    assert client.get(f"/api/admin/applications/{a['id']}/resume").status_code == 401
+
+    r = client.put(f"/api/admin/applications/{a['id']}", json={"status": "shortlisted"}, headers=admin)
+    assert r.json()["status"] == "shortlisted"
+    assert client.put(f"/api/admin/applications/{a['id']}", json={"status": "bogus"}, headers=admin).status_code == 422
+
+    # a second application with the same email does not create a duplicate profile
+    r = client.post("/api/public/apply", data={**form, "job_id": ""}, files={"resume": ("cv2.pdf", PDF, "application/pdf")})
+    assert r.status_code == 200
+    assert client.get("/api/admin/candidates", params={"q": "Rohit"}, headers=admin).json()["total"] == 1
+    assert client.get("/api/admin/applications", headers=admin).json()["total"] == 2
+
+
+def test_admin_candidate_management(client, admin):
+    deps = client.get("/api/admin/departments", headers=admin).json()["items"]
+    r = client.post(
+        "/api/admin/candidates",
+        json={
+            "full_name": "Нагендра Кумар", "email": "nagendra@example.com", "department_id": deps[0]["id"],
+            "position_ru": "Арматурщик", "position_en": "Steel Fixer", "experience_years": 5,
+            "skills": ["Rebar", " Formwork ", ""], "languages": ["Hindi"], "has_passport": True,
+            "summary_ru": "Опытный арматурщик.", "notes": "Internal note",
+        },
+        headers=admin,
+    )
+    assert r.status_code == 200, r.text
+    c = r.json()
+    cid = c["id"]
+    assert c["code"].startswith("AI-") and c["skills"] == ["Rebar", "Formwork"] and c["site_section"] == "hidden"
+    assert client.post("/api/admin/candidates", json={"email": "x@example.com"}, headers=admin).status_code == 400
+
+    # files
+    r = client.post(f"/api/admin/candidates/{cid}/resume", files={"file": ("резюме.docx", b"PK\x03\x04docx", "application/zip")}, headers=admin)
+    assert r.status_code == 200 and r.json()["resume_name"] == "резюме.docx"
+    r = client.post(f"/api/admin/candidates/{cid}/photo", files={"file": ("p.png", png_bytes(), "image/png")}, headers=admin)
+    assert r.status_code == 200 and r.json()["photo_id"]
+    photo_id = r.json()["photo_id"]
+    r = client.post(f"/api/admin/candidates/{cid}/photo", files={"file": ("p.png", b"not an image", "image/png")}, headers=admin)
+    assert r.status_code == 400 and r.json()["detail"] == "image_type"
+
+    # photo is public, resume is not
+    assert client.get(f"/api/public/files/{photo_id}").headers["content-type"] == "image/jpeg"
+    resume_id = client.get(f"/api/admin/candidates/{cid}", headers=admin).json()["resume_id"]
+    assert client.get(f"/api/public/files/{resume_id}").status_code == 404
+
+    # hidden profiles are not on the website
+    assert client.get(f"/api/public/candidates/{cid}").status_code == 404
+    # publish and feature
+    r = client.put(f"/api/admin/candidates/{cid}", json={"site_section": "profiles", "featured": True}, headers=admin)
+    assert r.json()["site_section"] == "profiles" and r.json()["position_en"] == "Steel Fixer"
+    pub = client.get(f"/api/public/candidates/{cid}").json()
+    assert pub["name"] == "Нагендра Кумар" and pub["featured"] and "notes" not in pub
+    assert len(client.get("/api/public/candidates", params={"featured": "true"}).json()["items"]) == 5
+
+    # move to "Already placed": status follows
+    r = client.put(
+        f"/api/admin/candidates/{cid}",
+        json={"site_section": "placed", "placed_city_ru": "Тула", "placed_city_en": "Tula", "placed_date": "2026-12", "public_name": "Nagendra K."},
+        headers=admin,
+    )
+    assert r.json()["status"] == "placed"
+    placed = client.get("/api/public/candidates", params={"section": "placed"}).json()["items"]
+    assert placed[0]["name"] == "Nagendra K." and placed[0]["placed_city_en"] == "Tula"
+
+    # downloads
+    for lang in ("ru", "en"):
+        pdf = client.get(f"/api/admin/candidates/{cid}/profile.pdf", params={"lang": lang}, headers=admin)
+        assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-" and len(pdf.content) > 5000
+    package = client.get(f"/api/admin/candidates/{cid}/package.zip", headers=admin)
+    names = zipfile.ZipFile(io.BytesIO(package.content)).namelist()
+    assert len(names) == 3 and any(n.endswith("profile.pdf") for n in names) and any("резюме.docx" in n for n in names)
+    csv_file = client.get("/api/admin/candidates/export.csv", headers=admin)
+    assert csv_file.status_code == 200 and "Нагендра Кумар" in csv_file.content.decode("utf-8-sig")
+
+    # filters
+    assert client.get("/api/admin/candidates", params={"section": "placed"}, headers=admin).json()["total"] == 5
+    assert client.get("/api/admin/candidates", params={"status": "placed", "department": deps[0]["id"]}, headers=admin).json()["total"] == 3
+
+    # delete removes files too
+    assert client.delete(f"/api/admin/candidates/{cid}", headers=admin).status_code == 200
+    assert client.get(f"/api/public/files/{photo_id}").status_code == 404
+    assert client.get(f"/api/admin/candidates/{cid}", headers=admin).status_code == 404
+
+
+def test_departments_and_jobs(client, admin):
+    r = client.post("/api/admin/departments", json={"name_ru": "Клининг", "name_en": "Cleaning", "icon": "cleaning"}, headers=admin)
+    assert r.status_code == 200
+    dep = r.json()
+    assert dep["active"] and dep["order"] == 8
+    assert client.get("/api/public/site").json()["stats"]["departments"] == 8
+
+    r = client.post(
+        "/api/admin/jobs",
+        json={"title_ru": "Уборщик", "title_en": "Cleaner", "department_id": dep["id"], "city_ru": "Сочи", "city_en": "Sochi", "salary_min": 60000},
+        headers=admin,
+    )
+    job = r.json()
+    assert job["status"] == "draft"
+    assert client.get(f"/api/public/jobs/{job['id']}").status_code == 404  # drafts are not public
+    r = client.put(f"/api/admin/jobs/{job['id']}", json={"status": "published", "salary_min": None}, headers=admin)
+    assert r.json()["status"] == "published" and r.json()["salary_min"] is None and r.json()["title_en"] == "Cleaner"
+    assert client.get(f"/api/public/jobs/{job['id']}").status_code == 200
+    assert client.get("/api/public/jobs", params={"department": dep["id"]}).json()["total"] == 1
+
+    r = client.put(f"/api/admin/departments/{dep['id']}", json={"active": False}, headers=admin)
+    assert r.json()["active"] is False and r.json()["name_en"] == "Cleaning"
+    assert client.get("/api/public/site").json()["stats"]["departments"] == 7
+
+    assert client.delete(f"/api/admin/departments/{dep['id']}", headers=admin).status_code == 200
+    assert client.get(f"/api/public/jobs/{job['id']}").json()["department_id"] == ""
+    assert client.delete(f"/api/admin/jobs/{job['id']}", headers=admin).status_code == 200
+    assert client.delete(f"/api/admin/jobs/{job['id']}", headers=admin).status_code == 404
+
+
+def test_messages(client, admin):
+    r = client.post("/api/public/messages", json={"name": "Иван", "email": "ivan@example.com", "message": "Здравствуйте", "consent": True})
+    assert r.status_code == 200
+    r = client.post(
+        "/api/public/messages",
+        json={"type": "employer", "name": "Olga", "email": "olga@example.com", "company": "Factory", "position": "Welder", "headcount": "10", "candidate_code": "AI-0001", "consent": True},
+    )
+    assert r.status_code == 200
+    assert client.post("/api/public/messages", json={"name": "No", "email": "bad", "consent": True}).status_code == 400
+    assert client.post("/api/public/messages", json={"name": "No", "email": "a@b.co", "consent": False}).status_code == 400
+    # honeypot: accepted silently, nothing stored
+    assert client.post("/api/public/messages", json={"name": "Bot", "email": "bot@b.co", "consent": True, "website": "http://spam"}).status_code == 200
+
+    msgs = client.get("/api/admin/messages", headers=admin).json()
+    assert msgs["total"] == 2
+    employer = client.get("/api/admin/messages", params={"type": "employer"}, headers=admin).json()["items"]
+    assert len(employer) == 1 and employer[0]["candidate_code"] == "AI-0001" and employer[0]["status"] == "new"
+    mid = employer[0]["id"]
+    assert client.put(f"/api/admin/messages/{mid}", json={"status": "read"}, headers=admin).json()["status"] == "read"
+    assert client.get("/api/admin/dashboard", headers=admin).json()["counts"]["messages_new"] == 1
+    assert client.delete(f"/api/admin/messages/{mid}", headers=admin).status_code == 200
+
+
+def test_candidate_account(client, admin):
+    reg = {"name": "Amit Joshi", "email": "amit@example.com", "password": "amit-pass-123", "phone": "", "consent": True}
+    assert client.post("/api/auth/register", json={**reg, "consent": False}).status_code == 400
+    assert client.post("/api/auth/register", json={**reg, "password": "short"}).status_code == 422
+    r = client.post("/api/auth/register", json=reg)
+    assert r.status_code == 200, r.text
+    me = {"Authorization": f"Bearer {r.json()['token']}"}
+    assert r.json()["user"]["role"] == "candidate"
+    assert client.post("/api/auth/register", json=reg).json()["detail"] == "email_taken"
+
+    # a candidate cannot open the admin panel API
+    assert client.get("/api/admin/candidates", headers=me).status_code == 403
+    # and the admin has no candidate profile
+    assert client.get("/api/me/profile", headers=admin).status_code == 403
+
+    profile = client.get("/api/me/profile", headers=me).json()
+    assert profile["full_name"] == "Amit Joshi" and "notes" not in profile
+    deps = client.get("/api/public/site").json()["departments"]
+    r = client.put(
+        "/api/me/profile",
+        json={"city": "Nagpur", "country": "India", "position": "Electrician", "summary": "5 years on sites", "skills": ["Wiring"], "experience_years": 5, "department_id": deps[0]["id"], "lang": "en"},
+        headers=me,
+    )
+    assert r.status_code == 200 and r.json()["position_en"] == "Electrician" and r.json()["position_ru"] == ""
+
+    job = client.get("/api/public/jobs").json()["items"][0]
+    r = client.post("/api/me/applications", json={"job_id": job["id"]}, headers=me)
+    assert r.status_code == 400 and r.json()["detail"] == "resume_required"
+    r = client.post("/api/me/resume", files={"file": ("amit.pdf", PDF, "application/pdf")}, headers=me)
+    assert r.status_code == 200 and r.json()["resume_name"] == "amit.pdf"
+    assert client.get("/api/me/resume", headers=me).content == PDF
+    r = client.post("/api/me/photo", files={"file": ("me.png", png_bytes(), "image/png")}, headers=me)
+    assert r.status_code == 200 and r.json()["photo_id"]
+    assert client.post("/api/me/applications", json={"job_id": job["id"], "message": "Hi"}, headers=me).status_code == 200
+    assert client.post("/api/me/applications", json={"job_id": job["id"]}, headers=me).json()["detail"] == "already_applied"
+    mine = client.get("/api/me/applications", headers=me).json()["items"]
+    assert len(mine) == 1 and mine[0]["status"] == "new"
+
+    # admin sees the application with the profile's resume and updates the status
+    apps = client.get("/api/admin/applications", params={"q": "Amit"}, headers=admin).json()["items"]
+    assert len(apps) == 1 and apps[0]["has_resume"] and apps[0]["source"] == "account"
+    assert client.get(f"/api/admin/applications/{apps[0]['id']}/resume", headers=admin).content == PDF
+    client.put(f"/api/admin/applications/{apps[0]['id']}", json={"status": "interview"}, headers=admin)
+    assert client.get("/api/me/applications", headers=me).json()["items"][0]["status"] == "interview"
+
+    # password change
+    assert client.post("/api/auth/change-password", json={"current_password": "wrong", "new_password": "new-pass-456"}, headers=me).status_code == 400
+    assert client.post("/api/auth/change-password", json={"current_password": "amit-pass-123", "new_password": "new-pass-456"}, headers=me).status_code == 200
+    assert client.post("/api/auth/login", json={"email": "AMIT@example.com", "password": "new-pass-456"}).status_code == 200
+
+    # deleting the candidate removes the login and applications
+    cid = client.get("/api/admin/candidates", params={"q": "Amit"}, headers=admin).json()["items"][0]["id"]
+    assert client.delete(f"/api/admin/candidates/{cid}", headers=admin).status_code == 200
+    assert client.post("/api/auth/login", json={"email": "amit@example.com", "password": "new-pass-456"}).status_code == 401
+    assert client.get("/api/me/profile", headers=me).status_code == 401
+
+
+def test_settings_and_demo_cleanup(client, admin):
+    s = client.get("/api/admin/settings", headers=admin).json()
+    s["visa_steps"].append({"title_ru": "Новый шаг", "title_en": "New step", "text_ru": "", "text_en": ""})
+    r = client.put("/api/admin/settings", json={"phone": "+7 000 000-00-00", "visa_steps": s["visa_steps"]}, headers=admin)
+    assert r.status_code == 200
+    site = client.get("/api/public/site").json()["settings"]
+    assert site["phone"] == "+7 000 000-00-00" and len(site["visa_steps"]) == 8 and len(site["faqs"]) == 6
+    assert client.put("/api/admin/settings", json={"email": "nope"}, headers=admin).status_code == 400
+
+    r = client.post("/api/admin/settings/hero-image", files={"file": ("hero.png", png_bytes(), "image/png")}, headers=admin)
+    hero = r.json()["hero_image_id"]
+    assert hero and client.get(f"/api/public/files/{hero}").status_code == 200
+    assert client.delete("/api/admin/settings/hero-image", headers=admin).json()["hero_image_id"] == ""
+    assert client.get(f"/api/public/files/{hero}").status_code == 404
+
+    dash = client.get("/api/admin/dashboard", headers=admin).json()
+    assert dash["demo"] == 20 and dash["counts"]["jobs_published"] == 8
+    r = client.delete("/api/admin/demo-data", headers=admin)
+    assert r.json() == {"candidates": 12, "jobs": 8}
+    stats = client.get("/api/public/site").json()["stats"]
+    assert stats["jobs"] == 0 and stats["profiles"] == 0 and stats["placed"] == 0
+    assert stats["departments"] == 7  # departments stay
