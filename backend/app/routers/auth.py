@@ -2,9 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pymongo.errors import DuplicateKeyError
 
+from ..config import settings
 from ..db import get_db, now, valid_email
 from ..schemas import LoginIn, PasswordIn, RegisterIn
-from ..security import create_token, current_user, hash_password, public_user, verify_password
+from ..security import create_token, current_user, hash_password, public_user, verify_user_password
 from ..seed import new_candidate
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -12,6 +13,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register")
 def register(body: RegisterIn):
+    if not settings.registration_enabled:
+        raise HTTPException(status_code=403, detail="registration_closed")
     db = get_db()
     email = body.email.strip().lower()
     if not valid_email(email):
@@ -51,7 +54,7 @@ def register(body: RegisterIn):
 @router.post("/login")
 def login(body: LoginIn):
     user = get_db().users.find_one({"email": body.email.strip().lower()})
-    if not user or not verify_password(body.password, user.get("password_hash", "")):
+    if not user or not verify_user_password(body.password, user):
         raise HTTPException(status_code=401, detail="invalid_credentials")
     return {"token": create_token(user), "user": public_user(user)}
 
@@ -63,7 +66,7 @@ def me(user: dict = Depends(current_user)):
 
 @router.post("/change-password")
 def change_password(body: PasswordIn, user: dict = Depends(current_user)):
-    if not verify_password(body.current_password, user.get("password_hash", "")):
+    if not verify_user_password(body.current_password, user):
         raise HTTPException(status_code=400, detail="wrong_password")
     get_db().users.update_one(
         {"_id": user["_id"]}, {"$set": {"password_hash": hash_password(body.new_password)}}

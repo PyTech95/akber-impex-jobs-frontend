@@ -21,6 +21,7 @@ panel and candidate accounts.
 | Already placed | `/ru/placed` |
 | Visa and relocation, India → Russia | `/ru/visa` |
 | For employers, with a staffing request form | `/ru/employers` |
+| Products: every category and product on one page, with an enquiry form | `/ru/products` |
 | About, Contact, Privacy | `/ru/about`, `/ru/contact`, `/ru/privacy` |
 | Candidate sign in, registration, account | `/ru/login`, `/ru/register`, `/ru/account` |
 
@@ -42,9 +43,11 @@ panel and candidate accounts.
 - Website placement per candidate: *Hidden*, *Candidate profiles* or
   *Already placed*, plus "Show on home page"
 - Departments (Manpower, Digital & IT, ...): create, edit, order, hide
+- Products: categories (Vegetables, Fruits, Spices, ...) and the products in
+  each, with photos; add, edit, reorder, hide, delete
 - Vacancies: create, edit, publish, close, mark as urgent
 - Applications from the website: status, resume download, link to the profile
-- Messages: contact form and employer requests
+- Messages: contact form, employer requests and product enquiries
 - Site content: contact details, About text, home page photo, visa stages, FAQ
 - Admin interface in Russian and English
 
@@ -107,6 +110,17 @@ Demo vacancies and profiles carry a "Demo / Sample" tag on the website.
 **Admin → Overview → Delete sample data** removes them all before launch;
 departments stay.
 
+### Product catalogue
+
+With `SEED_PRODUCTS=true` an empty catalogue is filled once with the product
+list the client supplied (`backend/app/catalog_data.py`): 7 categories and 54
+products in Russian and English. This is real content, not sample data, so it
+is not tagged and not removed by "Delete sample data". Photos are added in
+**Admin → Products**. A category whose products have no photos is shown as a
+compact list; once a product has a photo, that category is shown as picture
+cards. Product and category photos are public only while the item is shown on
+the website.
+
 ## Environment variables
 
 Backend (`backend/.env`, see `.env.example`):
@@ -120,6 +134,7 @@ Backend (`backend/.env`, see `.env.example`):
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First admin account |
 | `CORS_ORIGINS` | Frontend address(es), comma-separated |
 | `SEED_DEMO_DATA` | `true` / `false` |
+| `SEED_PRODUCTS` | `true` / `false`: load the client's product list once into an empty catalogue |
 | `MAX_RESUME_MB`, `MAX_PHOTO_MB` | Upload limits (default 5) |
 
 Frontend (`frontend/.env`):
@@ -174,12 +189,14 @@ backend/
     pdf.py           candidate profile PDF (RU / EN)
     schemas.py       request models
     defaults.py      default site texts and demo data
+    catalog_data.py  the client's product list, loaded once
     seed.py          first admin account, demo data
     routers/
       public.py      site data, vacancies, profiles, apply, messages
       auth.py        register, login, change password
       me.py          candidate account
       admin.py       admin panel API
+      catalog.py     product catalogue (public page and admin management)
   assets/fonts/      DejaVu fonts for the PDF (Cyrillic)
   tests/             API tests
   run_demo.py        preview with an in-memory database

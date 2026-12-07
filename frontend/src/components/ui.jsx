@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react';
 import {
-  Briefcase, ChefHat, ChevronDown, CircleAlert, CircleCheck, Factory, HardHat, HeartPulse, Info,
-  Monitor, Scissors, Sparkles, Sprout, Truck, Users, Warehouse, Wrench,
+  Apple, Bean, Briefcase, BriefcaseMedical, Carrot, ChefHat, ChevronDown, CircleAlert, CircleCheck, Citrus,
+  Coffee, Factory, Fish, Grape, HardHat, HeartPulse, Info, Leaf, Milk, Monitor, Nut, Package, Pill, Salad,
+  Scissors, ShoppingBasket, Soup, Sparkles, Sprout, Syringe, Truck, Users, Warehouse, Wheat, Wrench,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/index.jsx';
-import { fileUrl } from '../lib/api.js';
+import { api, fileUrl } from '../lib/api.js';
 import { initials } from '../lib/format.js';
 
 /* ---------- Brand ---------- */
@@ -53,11 +55,63 @@ export function DeptIcon({ name, ...props }) {
   return <Icon {...props} />;
 }
 
+/* ---------- Product category icons (chosen in the admin panel) ---------- */
+export const PRODUCT_ICONS = {
+  package: Package,
+  basket: ShoppingBasket,
+  carrot: Carrot,
+  salad: Salad,
+  apple: Apple,
+  citrus: Citrus,
+  grape: Grape,
+  leaf: Leaf,
+  bowl: Soup,
+  wheat: Wheat,
+  bean: Bean,
+  nut: Nut,
+  coffee: Coffee,
+  milk: Milk,
+  fish: Fish,
+  medical: BriefcaseMedical,
+  syringe: Syringe,
+  pill: Pill,
+};
+
+export function ProductIcon({ name, ...props }) {
+  const Icon = PRODUCT_ICONS[name] || Package;
+  return <Icon {...props} />;
+}
+
 /* ---------- Small building blocks ---------- */
-export function Avatar({ name, photoId, size = '' }) {
+function PrivatePhoto({ path, name }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let active = true;
+    let objectUrl;
+    api.photo(path).then((blob) => {
+      if (active) {
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      }
+    }).catch(() => { /* keep initials if the photo was removed */ });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path]);
+  return src ? <img src={src} alt="" /> : initials(name);
+}
+
+export function Avatar({ name, photoId, privatePath, size = '' }) {
+  let content = initials(name);
+  if (photoId) {
+    content = privatePath
+      ? <PrivatePhoto key={privatePath + photoId} path={privatePath} name={name} />
+      : <img src={fileUrl(photoId)} alt="" loading="lazy" />;
+  }
   return (
     <span className={`avatar ${size ? `avatar--${size}` : ''}`} aria-hidden="true">
-      {photoId ? <img src={fileUrl(photoId)} alt="" loading="lazy" /> : initials(name)}
+      {content}
     </span>
   );
 }

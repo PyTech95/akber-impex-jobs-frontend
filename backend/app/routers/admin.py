@@ -19,7 +19,7 @@ from ..schemas import (
 )
 from ..security import require_admin
 from ..seed import get_settings_doc, new_candidate
-from ..storage import delete_file, file_response, read_file, save_image, save_resume
+from ..storage import candidate_photo_response, delete_file, file_response, read_file, save_image, save_resume
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -263,6 +263,11 @@ def download_candidate_resume(candidate_id: str):
         raise HTTPException(status_code=404, detail="Not found")
     data, name, content_type, _ = found
     return file_response(data, name, content_type)
+
+
+@router.get("/candidates/{candidate_id}/photo")
+def get_candidate_photo(candidate_id: str):
+    return candidate_photo_response(_candidate_or_404(candidate_id).get("photo_id"))
 
 
 @router.post("/candidates/{candidate_id}/photo")

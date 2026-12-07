@@ -11,6 +11,7 @@ export const NAV_ITEMS = [
   ['placed', '/placed'],
   ['visa', '/visa'],
   ['employers', '/employers'],
+  ['products', '/products'],
   ['about', '/about'],
   ['contact', '/contact'],
 ];

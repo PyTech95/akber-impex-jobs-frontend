@@ -105,6 +105,10 @@ export const api = {
     });
     return json('POST', path, { form });
   },
+  async photo(path) {
+    const response = await send('GET', path);
+    return response.blob();
+  },
   // protected file download: fetched with the login token, then saved
   async download(path, params, fallbackName = 'download') {
     const response = await send('GET', path, { params });

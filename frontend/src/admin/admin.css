@@ -875,3 +875,50 @@ a.adm-stat:hover {
   color: #3d5249;
   font-size: 14px;
 }
+
+/* ---------- Product catalogue ---------- */
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--mist);
+  color: var(--pine);
+  overflow: hidden;
+}
+
+.thumb svg {
+  width: 19px;
+  height: 19px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb--lg {
+  width: 112px;
+  height: 84px;
+  border-radius: 12px;
+}
+
+.thumb--lg svg {
+  width: 30px;
+  height: 30px;
+}
+
+.adm-card__head .who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.adm-card__head .who small {
+  display: block;
+  font-size: 12.5px;
+}

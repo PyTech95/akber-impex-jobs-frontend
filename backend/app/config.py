@@ -30,6 +30,7 @@ class Settings:
         self.jwt_hours = int(os.getenv("JWT_EXPIRE_HOURS", "72"))
 
         self.admin_email = os.getenv("ADMIN_EMAIL", "admin@akberimpex.ru").strip().lower()
+        self.registration_enabled = _bool("REGISTRATION_ENABLED", True)
         self.admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
 
         self.cors_origins = [
@@ -38,6 +39,8 @@ class Settings:
             if o.strip()
         ]
         self.seed_demo = _bool("SEED_DEMO_DATA", True)
+        # Loads the client's product list once into an empty catalogue.
+        self.seed_products = _bool("SEED_PRODUCTS", True)
         self.max_resume_bytes = int(float(os.getenv("MAX_RESUME_MB", "5")) * 1024 * 1024)
         self.max_photo_bytes = int(float(os.getenv("MAX_PHOTO_MB", "5")) * 1024 * 1024)
 

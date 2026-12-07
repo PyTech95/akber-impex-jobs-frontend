@@ -174,7 +174,7 @@ function FilesTab({ profile, onSaved }) {
       <div className="panel">
         <h2 className="h3">{t('account.photo_title')}</h2>
         <div className="row" style={{ gap: 18 }}>
-          <Avatar name={profile.full_name} photoId={profile.photo_id} size="lg" />
+          <Avatar name={profile.full_name} photoId={profile.photo_id} privatePath="/api/me/photo" size="lg" />
           <p className="muted small" style={{ flex: 1, minWidth: 160 }}>{t('account.photo_hint')}</p>
         </div>
         <Field label={t('account.photo_upload')}>
@@ -307,7 +307,7 @@ export default function Account() {
         <div className="container">
           <div className="row row--between">
             <div className="row" style={{ gap: 18 }}>
-              <Avatar name={profile.full_name} photoId={profile.photo_id} />
+              <Avatar name={profile.full_name} photoId={profile.photo_id} privatePath="/api/me/photo" />
               <div>
                 <p className="eyebrow">{t('account.title')}</p>
                 <h1 className="h2" style={{ marginTop: 8 }}>{profile.full_name}</h1>

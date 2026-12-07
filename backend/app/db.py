@@ -46,6 +46,9 @@ def ensure_indexes() -> None:
     db.applications.create_index([("candidate_id", ASCENDING)])
     db.messages.create_index([("created_at", DESCENDING)])
     db.departments.create_index([("order", ASCENDING)])
+    db.product_categories.create_index([("order", ASCENDING)])
+    db.products.create_index([("category_id", ASCENDING), ("order", ASCENDING)])
+    db.products.create_index([("image_id", ASCENDING)])
 
 
 def now() -> datetime:

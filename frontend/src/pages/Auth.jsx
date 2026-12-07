@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { useAuth } from '../lib/auth.jsx';
+import { useSite } from '../lib/site.jsx';
 import { Field, Loading, Notice, useErrorText } from '../components/ui.jsx';
 
 // Only in-site paths are accepted as a return address after login.
@@ -26,6 +27,7 @@ function useAfterLogin() {
 export function Login() {
   const { t, link } = useI18n();
   const { user, loading, login } = useAuth();
+  const { registration_enabled: registrationEnabled, ready } = useSite();
   const after = useAfterLogin();
   const errorText = useErrorText();
   usePageMeta(t('auth.login_title'), '');
@@ -64,12 +66,14 @@ export function Login() {
             {state.busy ? t('common.loading') : t('auth.login_btn')}
           </button>
         </form>
-        <p className="small muted center">
-          {t('auth.no_account')}{' '}
-          <Link to={link(`/register${after.next ? `?next=${encodeURIComponent(after.next)}` : ''}`)} style={{ color: 'var(--pine)', fontWeight: 600 }}>
-            {t('auth.create')}
-          </Link>
-        </p>
+        {ready && registrationEnabled !== false && (
+          <p className="small muted center">
+            {t('auth.no_account')}{' '}
+            <Link to={link(`/register${after.next ? `?next=${encodeURIComponent(after.next)}` : ''}`)} style={{ color: 'var(--pine)', fontWeight: 600 }}>
+              {t('auth.create')}
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -78,6 +82,7 @@ export function Login() {
 export function Register() {
   const { t, link } = useI18n();
   const { user, loading, register } = useAuth();
+  const { registration_enabled: registrationEnabled, ready } = useSite();
   const after = useAfterLogin();
   const errorText = useErrorText();
   usePageMeta(t('auth.register_title'), '');
@@ -86,8 +91,19 @@ export function Register() {
   const [state, setState] = useState({ busy: false, error: '' });
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
 
-  if (loading) return <Loading />;
   if (user) return <Navigate to={after.target(user)} replace />;
+  if (loading || !ready) return <Loading />;
+  if (registrationEnabled === false) {
+    return (
+      <div className="auth-wrap">
+        <div className="panel">
+          <h1>{t('auth.register_title')}</h1>
+          <p>{t('errors.registration_closed')}</p>
+          <Link to={link('/jobs')} className="btn btn--primary">{t('nav.jobs')}</Link>
+        </div>
+      </div>
+    );
+  }
 
   async function submit(event) {
     event.preventDefault();

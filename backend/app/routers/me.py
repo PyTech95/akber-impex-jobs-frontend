@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from ..db import get_db, now, oid, ser
 from ..schemas import ApplyIn, ProfileIn
 from ..security import require_candidate
-from ..storage import delete_file, file_response, read_file, save_image, save_resume
+from ..storage import candidate_photo_response, delete_file, file_response, read_file, save_image, save_resume
 
 router = APIRouter(prefix="/api/me", tags=["candidate"])
 
@@ -85,6 +85,11 @@ def download_resume(user: dict = Depends(require_candidate)):
         raise HTTPException(status_code=404, detail="Not found")
     data, name, content_type, _ = found
     return file_response(data, name, content_type)
+
+
+@router.get("/photo")
+def own_photo(user: dict = Depends(require_candidate)):
+    return candidate_photo_response(_own(user).get("photo_id"))
 
 
 @router.post("/photo")
