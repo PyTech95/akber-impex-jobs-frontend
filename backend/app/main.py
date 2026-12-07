@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pymongo.errors import PyMongoError
 
 from .config import settings
-from .db import ensure_indexes
+from .db import ensure_indexes, get_db
 from .routers import admin, auth, me, public
 from .seed import ensure_admin, seed_demo_data
 
@@ -47,6 +48,15 @@ app.include_router(admin.router)
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/healthz", include_in_schema=False)
+def database_health():
+    try:
+        get_db().command("ping")
+    except PyMongoError:
+        return JSONResponse({"status": "unavailable", "database": "unavailable"}, status_code=503)
+    return {"status": "ok", "database": "ok"}
 
 
 # Optional: serve the built React site from the same service.
