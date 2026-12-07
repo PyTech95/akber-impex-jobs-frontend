@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pymongo.errors import DuplicateKeyError
 
+from ..config import settings
 from ..db import get_db, now, valid_email
 from ..schemas import LoginIn, PasswordIn, RegisterIn
 from ..security import create_token, current_user, hash_password, public_user, verify_user_password
@@ -12,6 +13,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register")
 def register(body: RegisterIn):
+    if not settings.registration_enabled:
+        raise HTTPException(status_code=403, detail="registration_closed")
     db = get_db()
     email = body.email.strip().lower()
     if not valid_email(email):

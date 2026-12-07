@@ -65,7 +65,12 @@ def site():
         "placed": db.candidates.count_documents({"site_section": "placed"}),
         "departments": len(departments),
     }
-    return {"settings": get_settings_doc(), "departments": departments, "stats": stats}
+    return {
+        "settings": get_settings_doc(),
+        "departments": departments,
+        "stats": stats,
+        "registration_enabled": settings.registration_enabled,
+    }
 
 
 @router.get("/jobs")

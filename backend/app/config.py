@@ -30,6 +30,7 @@ class Settings:
         self.jwt_hours = int(os.getenv("JWT_EXPIRE_HOURS", "72"))
 
         self.admin_email = os.getenv("ADMIN_EMAIL", "admin@akberimpex.ru").strip().lower()
+        self.registration_enabled = _bool("REGISTRATION_ENABLED", True)
         self.admin_password = os.getenv("ADMIN_PASSWORD", "").strip()
 
         self.cors_origins = [

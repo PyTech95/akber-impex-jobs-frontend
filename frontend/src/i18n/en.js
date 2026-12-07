@@ -54,6 +54,7 @@ export default {
     file_empty: 'The file is empty. Please choose another one.',
     resume_type: 'Please upload the resume as PDF, DOC, DOCX, RTF or ODT.',
     image_type: 'Please upload a JPG, PNG or WebP image.',
+    registration_closed: 'New account registration is closed. You can still apply directly from a vacancy page.',
     email_taken: 'An account with this email already exists. Please sign in.',
     invalid_credentials: 'Wrong email or password.',
     consent_required: 'Consent to data processing is required.',

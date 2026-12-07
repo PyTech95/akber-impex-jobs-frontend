@@ -89,6 +89,22 @@ def test_public_candidates_hide_private_data(client):
     assert detail.status_code == 200 and "email" not in detail.json()
 
 
+def test_closed_registration_preserves_login(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "registration_enabled", False)
+    assert client.get("/api/public/site").json()["registration_enabled"] is False
+    email = "closed-signup@example.org"
+    result = client.post("/api/auth/register", json={
+        "email": email, "name": "Closed Signup", "password": "sample-pass-1234", "consent": True,
+    })
+    assert result.status_code == 403 and result.json()["detail"] == "registration_closed"
+    assert app_db.get_db().users.find_one({"email": email}) is None
+    assert app_db.get_db().candidates.find_one({"email": email}) is None
+    login = client.post("/api/auth/login", json={"email": "admin@test.local", "password": "test-admin-pass"})
+    assert login.status_code == 200
+
+
 def test_admin_requires_login(client):
     assert client.get("/api/admin/dashboard").status_code == 401
     assert client.get("/api/admin/candidates", headers={"Authorization": "Bearer nope"}).status_code == 401
