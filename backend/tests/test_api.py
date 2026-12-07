@@ -357,7 +357,7 @@ def test_candidate_account(client, admin):
     assert client.post("/api/auth/login", json={"email": "AMIT@example.com", "password": "new-pass-456"}).status_code == 200
 
     # deleting the candidate removes the login and applications
-    cid = client.get("/api/admin/candidates", params={"q": "Amit"}, headers=admin).json()["items"][0]["id"]
+    cid = client.get("/api/admin/candidates", params={"q": "amit@example.com"}, headers=admin).json()["items"][0]["id"]
     assert client.delete(f"/api/admin/candidates/{cid}", headers=admin).status_code == 200
     assert client.post("/api/auth/login", json={"email": "amit@example.com", "password": "new-pass-456"}).status_code == 401
     assert client.get("/api/me/profile", headers=me).status_code == 401
