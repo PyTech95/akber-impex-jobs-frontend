@@ -13,7 +13,12 @@ export function ContactDetails() {
 
   const items = [
     tr(settings, 'address') && [MapPin, t('contact.address'), tr(settings, 'address')],
-    settings.phone && [Phone, t('contact.phone'), <a href={`tel:${digits(settings.phone)}`}>{settings.phone}</a>],
+    settings.phone && [
+      Phone,
+      // "Phone · Marketing manager" when the admin panel says who answers the number.
+      [t('contact.phone'), tr(settings, 'phone_label')].filter(Boolean).join(' · '),
+      <a href={`tel:${digits(settings.phone)}`}>{settings.phone}</a>,
+    ],
     settings.email && [Mail, t('contact.email'), <a href={`mailto:${settings.email}`}>{settings.email}</a>],
     settings.whatsapp && [
       MessageCircle,

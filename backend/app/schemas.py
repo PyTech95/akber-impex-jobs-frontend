@@ -178,6 +178,8 @@ class Faq(BaseModel):
 
 class SettingsIn(BaseModel):
     phone: Optional[str] = Field(None, max_length=60)
+    phone_label_ru: Optional[str] = Field(None, max_length=80)
+    phone_label_en: Optional[str] = Field(None, max_length=80)
     email: Optional[str] = Field(None, max_length=160)
     whatsapp: Optional[str] = Field(None, max_length=60)
     telegram: Optional[str] = Field(None, max_length=80)

@@ -114,6 +114,8 @@ export function Content() {
               <Field label="WhatsApp" hint={t('admin.content.whatsapp_hint')}><input value={form.whatsapp || ''} onChange={set('whatsapp')} maxLength={60} /></Field>
               <Field label="Telegram" hint={t('admin.content.telegram_hint')}><input value={form.telegram || ''} onChange={set('telegram')} maxLength={80} /></Field>
             </div>
+            <Bilingual label={t('admin.content.phone_label')} field="phone_label" value={form} onChange={setForm} />
+            <p className="small muted">{t('admin.content.phone_label_hint')}</p>
             <Bilingual label={t('contact.address')} field="address" value={form} onChange={setForm} />
             <Bilingual label={t('contact.hours')} field="hours" value={form} onChange={setForm} />
             <p className="small muted">{t('admin.content.contacts_hint')}</p>

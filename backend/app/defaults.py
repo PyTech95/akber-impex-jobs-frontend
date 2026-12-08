@@ -6,7 +6,10 @@ removes them all before the site goes live.
 """
 
 DEFAULT_SETTINGS = {
-    "phone": "",
+    "phone": "+7 962 309-98-61",
+    # Who answers that number; shown next to it on the website.
+    "phone_label_ru": "Менеджер по маркетингу",
+    "phone_label_en": "Marketing manager",
     "email": "",
     "whatsapp": "",
     "telegram": "",
