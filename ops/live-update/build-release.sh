@@ -5,10 +5,19 @@ umask 077
 fail() { echo "Stopped: $*" >&2; exit 1; }
 exists() { [[ -e $1 || -L $1 ]]; }
 [[ $EUID == 0 ]] || fail "Run on the VPS as root."
-repo=https://github.com/PyTech95/akber-impex-jobs-frontend.git
+repo=https://github.com/PyTech95/akberimpex.git
+previous_repo=https://github.com/PyTech95/akber-impex-jobs-frontend.git
 scriptdir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-[[ -f $scriptdir/release-commit && ! -L $scriptdir/release-commit ]] || fail "Missing release-commit."
-sha=$(<"$scriptdir/release-commit")
+if [[ $# == 2 && $1 == --main ]]; then
+    branch=main
+    sha=$2
+elif [[ $# == 0 ]]; then
+    branch=release/vps-main
+    [[ -f $scriptdir/release-commit && ! -L $scriptdir/release-commit ]] || fail "Missing release-commit."
+    sha=$(<"$scriptdir/release-commit")
+else
+    fail "Usage: build-release.sh [--main FULL_COMMIT_SHA]"
+fi
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "Invalid pinned release commit."
 release=/var/www/akber-impex-release-${sha:0:12}
 exec 8>/run/lock/akber-impex-release-build.lock
@@ -22,16 +31,21 @@ if ! exists "$release"; then
     ( umask 022
       git init -q "$work/source"
       git -C "$work/source" remote add origin "$repo"
-      git -C "$work/source" -c core.hooksPath=/dev/null fetch --no-tags -q origin refs/heads/release/vps-main
-      git -C "$work/source" merge-base --is-ancestor "$sha" FETCH_HEAD || fail "Pinned release is unavailable from release/vps-main."
+      git -C "$work/source" -c core.hooksPath=/dev/null fetch --no-tags -q origin "refs/heads/$branch"
+      git -C "$work/source" merge-base --is-ancestor "$sha" FETCH_HEAD || fail "Pinned release is unavailable from $branch."
       git -C "$work/source" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout -q --detach "$sha"
     )
     [[ $(git -C "$work/source" rev-parse HEAD) == "$sha" ]] || fail "Fetched an unexpected commit."
     mv -T "$work/source" "$release"
 fi
 [[ -d $release && ! -L $release && $(stat -c %u "$release") == 0 && -d $release/.git && ! -L $release/.git ]] || fail "Inspect existing checkout $release."
-[[ $(git -C "$release" remote get-url origin) == "$repo" && $(git -C "$release" rev-parse HEAD) == "$sha" ]] ||
-    fail "A different release already exists at $release."
+[[ $(git -C "$release" rev-parse HEAD) == "$sha" ]] || fail "A different release already exists at $release."
+configured_repo=$(git -C "$release" remote get-url origin)
+case "$configured_repo" in
+    "$repo") ;;
+    "$previous_repo") git -C "$release" remote set-url origin "$repo" ;;
+    *) fail "Unexpected Git repository in $release." ;;
+esac
 git -C "$release" diff --quiet HEAD -- || fail "Tracked source files in the release checkout were edited."
 printf 'Reviewed source: %s at %s\n' "$sha" "$release"
 
