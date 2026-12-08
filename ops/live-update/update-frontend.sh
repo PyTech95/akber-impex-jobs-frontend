@@ -114,6 +114,7 @@ if [[ ! -e $served && ! -L $served ]]; then
 from pathlib import Path
 import filecmp, os, re, sys
 old, new = map(Path, sys.argv[1:])
+os.umask(0o022)
 for path in old.rglob("*"):
     if not path.is_file() or path.is_symlink() or not re.search(r"-[\w-]{8,}\.[\w]+$", path.name):
         continue
