@@ -621,6 +621,8 @@ export default {
     content: {
       lead: 'Texts and contact details that visitors see. Fill them in in both languages.',
       contacts: 'Contact details',
+      phone_label: 'Who answers the phone',
+      phone_label_hint: 'Shown next to the phone number, for example “Marketing manager”. Leave empty to show the number alone.',
       whatsapp_hint: 'Number in international format.',
       telegram_hint: 'Username in the form @username.',
       contacts_hint: 'Empty fields are not shown on the website.',

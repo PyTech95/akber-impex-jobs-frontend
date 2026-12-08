@@ -2195,6 +2195,14 @@ table.simple tr:last-child td {
   color: var(--white);
 }
 
+/* Who answers the phone, under the number. */
+.site-footer li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  opacity: 0.65;
+}
+
 .site-footer__bottom {
   display: flex;
   justify-content: space-between;

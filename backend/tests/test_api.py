@@ -365,11 +365,21 @@ def test_candidate_account(client, admin):
 
 def test_settings_and_demo_cleanup(client, admin):
     s = client.get("/api/admin/settings", headers=admin).json()
+    # The contact phone and the note on who answers it come with the defaults.
+    assert s["phone"].startswith("+7") and s["phone_label_en"] == "Marketing manager" and s["phone_label_ru"]
     s["visa_steps"].append({"title_ru": "Новый шаг", "title_en": "New step", "text_ru": "", "text_en": ""})
-    r = client.put("/api/admin/settings", json={"phone": "+7 000 000-00-00", "visa_steps": s["visa_steps"]}, headers=admin)
+    r = client.put(
+        "/api/admin/settings",
+        json={"phone": "+7 000 000-00-00", "phone_label_en": "Sales office", "visa_steps": s["visa_steps"]},
+        headers=admin,
+    )
     assert r.status_code == 200
     site = client.get("/api/public/site").json()["settings"]
     assert site["phone"] == "+7 000 000-00-00" and len(site["visa_steps"]) == 8 and len(site["faqs"]) == 6
+    assert site["phone_label_en"] == "Sales office" and site["phone_label_ru"] == s["phone_label_ru"]
+    # Clearing a field in the admin panel wins over the default.
+    cleared = client.put("/api/admin/settings", json={"phone": "", "phone_label_en": ""}, headers=admin).json()
+    assert cleared["phone"] == "" and cleared["phone_label_en"] == ""
     assert client.put("/api/admin/settings", json={"email": "nope"}, headers=admin).status_code == 400
 
     r = client.post("/api/admin/settings/hero-image", files={"file": ("hero.png", png_bytes(), "image/png")}, headers=admin)

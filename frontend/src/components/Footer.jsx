@@ -46,7 +46,12 @@ export default function Footer() {
             <h4>{t('footer.contacts')}</h4>
             <ul className="plain">
               {tr(settings, 'address') ? <li>{tr(settings, 'address')}</li> : null}
-              {settings.phone ? <li><a href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}>{settings.phone}</a></li> : null}
+              {settings.phone ? (
+                <li>
+                  <a href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}>{settings.phone}</a>
+                  {tr(settings, 'phone_label') ? <small>{tr(settings, 'phone_label')}</small> : null}
+                </li>
+              ) : null}
               {settings.email ? <li><a href={`mailto:${settings.email}`}>{settings.email}</a></li> : null}
               {tr(settings, 'hours') ? <li>{tr(settings, 'hours')}</li> : null}
             </ul>
