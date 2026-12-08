@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Update this VPS to the application currently published on GitHub main.
+set -Eeuo pipefail
+umask 077
+fail() { printf 'Update stopped: %s\n' "$*" >&2; exit 1; }
+[[ $EUID == 0 && $# == 0 ]] || fail 'Run akber-update from the VPS root terminal without arguments.'
+here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+cd /
+repo=https://github.com/PyTech95/akberimpex.git
+cache=/var/cache/akber-impex-updater
+gitdir=$cache/repository.git
+unit=akber-impex-main-stage.service
+exec 7>/run/lock/akber-impex-update-command.lock
+flock -n 7 || fail 'Another akber-update is running.'
+install -d -m 0700 "$cache"
+if [[ ! -d $gitdir ]]; then git init --bare --quiet "$gitdir"; fi
+git_cache() { git -c core.hooksPath=/dev/null --git-dir="$gitdir" "$@"; }
+echo 'Checking GitHub main...'
+export GIT_TERMINAL_PROMPT=0
+git_cache fetch --quiet --no-tags "$repo" '+refs/heads/main:refs/heads/main'
+target=$(git_cache rev-parse --verify 'refs/heads/main^{commit}')
+[[ $target =~ ^[0-9a-f]{40}$ ]] || fail 'Could not resolve the current main commit.'
+printf 'GitHub main: %.12s\n' "$target"
+
+# A frontend-only rollout may use a different checkout than the Python process.
+# Compare both trees so a docs/ops-only merge does not interrupt visitors.
+same_application() {
+    local pid cwd frontend source back_sha front_sha endpoint page entries asset
+    [[ ! -e /var/lib/akber-impex-main-cutover/universal-update-inflight ]] || return 1
+    pid=$(systemctl show -p MainPID --value "$unit") || return 1
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
+    cwd=$(readlink -f "/proc/$pid/cwd") || return 1
+    [[ $cwd =~ ^/var/www/akber-impex-release-[0-9a-f]{12}/backend$ ]] || return 1
+    frontend=$(python3 -I - "$pid" "$cwd" <<'PY'
+import os, sys
+from pathlib import Path
+items = (Path("/proc") / sys.argv[1] / "environ").read_bytes().split(b"\0")
+value = next((item.partition(b"=")[2] for item in items if item.startswith(b"FRONTEND_DIST=")), b"")
+print(os.fsdecode(value) if value else Path(sys.argv[2]).parent / "frontend/dist")
+PY
+    ) || return 1
+    if [[ $frontend =~ ^/var/www/akber-impex-ui-([0-9a-f]{12})$ ]]; then
+        source=/var/www/akber-impex-release-${BASH_REMATCH[1]}
+    elif [[ $frontend =~ ^(/var/www/akber-impex-release-[0-9a-f]{12})/frontend/dist$ ]]; then
+        source=${BASH_REMATCH[1]}
+    else
+        return 1
+    fi
+    back_sha=$(git -C "${cwd%/backend}" rev-parse HEAD) || return 1
+    front_sha=$(git -C "$source" rev-parse HEAD) || return 1
+    git -C "${cwd%/backend}" diff --quiet HEAD -- backend || return 1
+    git -C "$source" diff --quiet HEAD -- frontend || return 1
+    git_cache diff --quiet "$back_sha" "$target" -- . ':(exclude)frontend' ':(exclude)ops' ':(exclude)docs' ':(exclude)README.md' || return 1
+    git_cache diff --quiet "$front_sha" "$target" -- frontend || return 1
+    [[ -s $frontend/index.html && $pid == "$(systemctl show -p MainPID --value "$unit")" ]] || return 1
+    cmp -s "$frontend/index.html" "$source/frontend/dist/index.html" || return 1
+    entries=$(python3 -I - "$frontend/index.html" <<'PY'
+from html.parser import HTMLParser
+from pathlib import Path
+import re, sys
+class Entries(HTMLParser):
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "script" and a.get("type") == "module":
+            files.append(a.get("src", ""))
+        elif tag == "link" and "stylesheet" in a.get("rel", "").split():
+            files.append(a.get("href", ""))
+files = []
+Entries().feed(Path(sys.argv[1]).read_text())
+if not files or not all(re.fullmatch(r"/assets/[\w.-]+\.(js|css)", path) for path in files):
+    sys.exit(1)
+print("\n".join(files))
+PY
+    ) || return 1
+    for endpoint in http://127.0.0.1:8151 https://akberimpex.ru; do
+        get "$endpoint/healthz" |
+            python3 -c 'import json, sys; d=json.load(sys.stdin); sys.exit(d.get("status")!="ok" or d.get("database")!="ok")' || return 1
+        for page in ru en; do get "$endpoint/$page" | cmp -s - "$frontend/index.html" || return 1; done
+        while IFS= read -r asset; do
+            get "$endpoint$asset" | cmp -s - "$frontend$asset" || return 1
+        done <<<"$entries"
+    done
+}
+get() { curl --noproxy '*' -H 'Cache-Control: no-cache' -fsS --max-time 10 "$1"; }
+if same_application; then
+    echo 'Already up to date: https://akberimpex.ru'
+    exit 0
+fi
+exec /bin/bash "$here/update-release.sh" "$target"
