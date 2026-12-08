@@ -9,27 +9,31 @@ import { MessageForm } from '../components/forms.jsx';
 import { Empty, Faq, SectionHead } from '../components/ui.jsx';
 import { ContactDetails } from './Contact.jsx';
 import { ProductsTeaser } from './Products.jsx';
+import { MAP_HEIGHT, MAP_LAND, MAP_PINS, MAP_WIDTH } from '../lib/worldMap.js';
 
+// India → Russia route on a real world map (coastlines only, no borders).
+// The pins stand on New Delhi and Moscow; the map is positioned with CSS
+// (see .hero__map) so that both stay in view on every screen width.
 function HeroRoute({ from, to }) {
+  const { moscow, delhi } = MAP_PINS;
+  const arc = `M${delhi.x} ${delhi.y} Q ${delhi.x - 37} ${delhi.y - 67.4} ${moscow.x} ${moscow.y}`;
   return (
-    <svg className="hero__route" viewBox="0 0 560 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g fill="none" stroke="rgba(255,255,255,0.07)">
-        <circle cx="430" cy="112" r="110" />
-        <circle cx="430" cy="112" r="200" />
-        <circle cx="430" cy="112" r="290" />
-        <circle cx="430" cy="112" r="380" />
-        <circle cx="430" cy="112" r="470" />
-      </g>
-      <path d="M128 200 C 190 86, 326 66, 430 112" fill="none" stroke="#dce8bb" strokeWidth="1.6" strokeDasharray="2 9" strokeLinecap="round" />
-      <circle cx="128" cy="200" r="18" fill="rgba(220,232,187,0.14)" />
-      <circle cx="128" cy="200" r="5.5" fill="#dce8bb" />
-      <circle cx="430" cy="112" r="24" fill="rgba(189,157,99,0.22)" />
-      <circle cx="430" cy="112" r="6.5" fill="#bd9d63" />
-      <g fill="rgba(255,255,255,0.8)" fontSize="12" fontWeight="700" letterSpacing="2.4" textAnchor="middle">
-        <text x="128" y="236">{from.toUpperCase()}</text>
-        <text x="430" y="162">{to.toUpperCase()}</text>
-      </g>
-    </svg>
+    <div className="hero__route" aria-hidden="true">
+      <div className="hero__map">
+        <svg className="hero__land" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}>
+          <path id="hero-land" d={MAP_LAND} />
+          <use href="#hero-land" x={-MAP_WIDTH} />
+          <use href="#hero-land" x={MAP_WIDTH} />
+          <path className="hero__arc" d={arc} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span className="hero__point hero__point--to" style={{ left: `${moscow.left}%`, top: `${moscow.top}%` }}>
+          <span>{to}</span>
+        </span>
+        <span className="hero__point hero__point--from" style={{ left: `${delhi.left}%`, top: `${delhi.top}%` }}>
+          <span>{from}</span>
+        </span>
+      </div>
+    </div>
   );
 }
 
