@@ -149,6 +149,107 @@ export function Content() {
         </div>
 
         <div className="adm-card">
+          <div className="adm-card__head"><h2>{t('admin.content.figures')}</h2></div>
+          <div className="adm-card__body">
+            <p className="small muted" style={{ marginBottom: 14 }}>{t('admin.content.figures_hint')}</p>
+            <Repeater
+              items={form.figures || []}
+              onChange={(figures) => setForm((f) => ({ ...f, figures }))}
+              blank={{ value: '', label_ru: '', label_en: '' }}
+              addLabel={t('admin.content.add_figure')}
+              render={(item, update) => (
+                <div className="cols cols--3">
+                  <Field label={t('admin.content.figure_value')}>
+                    <input value={item.value || ''} onChange={(e) => update({ ...item, value: e.target.value })} maxLength={20} placeholder="12" />
+                  </Field>
+                  <Field label={`${t('admin.content.figure_label')} · RU`}>
+                    <input value={item.label_ru || ''} onChange={(e) => update({ ...item, label_ru: e.target.value })} maxLength={120} />
+                  </Field>
+                  <Field label={`${t('admin.content.figure_label')} · EN`}>
+                    <input value={item.label_en || ''} onChange={(e) => update({ ...item, label_en: e.target.value })} maxLength={120} />
+                  </Field>
+                </div>
+              )}
+            />
+          </div>
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card__head"><h2>{t('admin.content.ratings')}</h2></div>
+          <div className="adm-card__body">
+            <p className="small muted" style={{ marginBottom: 14 }}>{t('admin.content.ratings_hint')}</p>
+            <Repeater
+              items={form.ratings || []}
+              onChange={(ratings) => setForm((f) => ({ ...f, ratings }))}
+              blank={{ platform: '', rating: '', count: '', url: '' }}
+              addLabel={t('admin.content.add_rating')}
+              render={(item, update) => (
+                <>
+                  <div className="cols cols--3">
+                    <Field label={t('admin.content.rating_platform')}>
+                      <input value={item.platform || ''} onChange={(e) => update({ ...item, platform: e.target.value })} maxLength={40} placeholder="Яндекс Карты" />
+                    </Field>
+                    <Field label={t('admin.content.rating_value')}>
+                      <input value={item.rating || ''} onChange={(e) => update({ ...item, rating: e.target.value })} maxLength={6} placeholder="4.9" inputMode="decimal" />
+                    </Field>
+                    <Field label={t('admin.content.rating_count')}>
+                      <input value={item.count || ''} onChange={(e) => update({ ...item, count: e.target.value })} maxLength={12} placeholder="56" inputMode="numeric" />
+                    </Field>
+                  </div>
+                  <Field label={t('admin.content.rating_url')}>
+                    <input type="url" value={item.url || ''} onChange={(e) => update({ ...item, url: e.target.value })} maxLength={300} placeholder="https://" />
+                  </Field>
+                </>
+              )}
+            />
+          </div>
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card__head"><h2>{t('admin.content.guarantees')}</h2></div>
+          <div className="adm-card__body">
+            <p className="small muted" style={{ marginBottom: 14 }}>{t('admin.content.guarantees_hint')}</p>
+            <Repeater
+              items={form.guarantees || []}
+              onChange={(guarantees) => setForm((f) => ({ ...f, guarantees }))}
+              blank={{ title_ru: '', title_en: '', text_ru: '', text_en: '' }}
+              addLabel={t('admin.content.add_guarantee')}
+              render={(item, update) => (
+                <>
+                  <Bilingual label={t('admin.content.step_title')} field="title" value={item} onChange={update} />
+                  <Bilingual label={t('admin.content.step_text')} field="text" value={item} onChange={update} textarea rows={2} />
+                </>
+              )}
+            />
+          </div>
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card__head"><h2>{t('admin.content.video')}</h2></div>
+          <div className="adm-card__body adm-form">
+            <Field label={t('admin.content.video_url')} hint={t('admin.content.video_hint')}>
+              <input type="url" value={form.video_url || ''} onChange={set('video_url')} maxLength={300} placeholder="https://rutube.ru/video/…" />
+            </Field>
+            <Bilingual label={t('admin.content.video_title')} field="video_title" value={form} onChange={setForm} />
+          </div>
+        </div>
+
+        <div className="adm-card">
+          <div className="adm-card__head"><h2>{t('admin.content.socials')}</h2></div>
+          <div className="adm-card__body adm-form">
+            <div className="cols">
+              <Field label="VK"><input type="url" value={form.social_vk || ''} onChange={set('social_vk')} maxLength={200} placeholder="https://vk.com/…" /></Field>
+              <Field label="MAX"><input type="url" value={form.social_max || ''} onChange={set('social_max')} maxLength={200} placeholder="https://max.ru/…" /></Field>
+            </div>
+            <div className="cols">
+              <Field label={t('footer.dzen')}><input type="url" value={form.social_dzen || ''} onChange={set('social_dzen')} maxLength={200} placeholder="https://dzen.ru/…" /></Field>
+              <Field label="TenChat"><input type="url" value={form.social_tenchat || ''} onChange={set('social_tenchat')} maxLength={200} placeholder="https://tenchat.ru/…" /></Field>
+            </div>
+            <p className="small muted">{t('admin.content.socials_hint')}</p>
+          </div>
+        </div>
+
+        <div className="adm-card">
           <div className="adm-card__head"><h2>{t('admin.content.visa')}</h2></div>
           <div className="adm-card__body">
             <Repeater

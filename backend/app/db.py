@@ -49,6 +49,11 @@ def ensure_indexes() -> None:
     db.product_categories.create_index([("order", ASCENDING)])
     db.products.create_index([("category_id", ASCENDING), ("order", ASCENDING)])
     db.products.create_index([("image_id", ASCENDING)])
+    db.reviews.create_index([("published", ASCENDING), ("order", ASCENDING)])
+    db.clients.create_index([("published", ASCENDING), ("order", ASCENDING)])
+    db.team.create_index([("published", ASCENDING), ("order", ASCENDING)])
+    db.articles.create_index([("slug", ASCENDING)], unique=True)
+    db.articles.create_index([("published", ASCENDING), ("date", DESCENDING)])
 
 
 def now() -> datetime:

@@ -334,6 +334,9 @@ def test_candidate_account(client, admin):
     assert own_photo.status_code == 200 and own_photo.headers["content-type"] == "image/jpeg"
     assert "no-store" in own_photo.headers["cache-control"]
     assert client.get("/api/me/photo").status_code == 401
+    cv = client.get("/api/me/cv", params={"lang": "en"}, headers=me)
+    assert cv.status_code == 200 and cv.content[:4] == b"%PDF" and "CV-Amit-Joshi.pdf" in cv.headers["content-disposition"]
+    assert client.get("/api/me/cv").status_code == 401 and client.get("/api/me/cv", headers=admin).status_code == 403
     assert client.get(f"/api/public/files/{r.json()['photo_id']}").status_code == 404
     assert client.get(f"/api/admin/candidates/{cid}/photo", headers=me).status_code == 403
     assert client.get(f"/api/admin/candidates/{cid}/photo", headers=admin).content == own_photo.content
@@ -363,6 +366,76 @@ def test_candidate_account(client, admin):
     assert client.get("/api/me/profile", headers=me).status_code == 401
 
 
+def test_home_page_content(client, admin):
+    """Reviews, clients, team and news: sample data, admin management, what the public sees."""
+    extras = client.get("/api/public/extras").json()
+    assert len(extras["reviews"]) == 2 and len(extras["clients"]) == 4 and len(extras["team"]) == 3
+    assert len(extras["articles"]) == 3 and "body_ru" not in extras["articles"][0]
+    assert all(item["demo"] for item in extras["reviews"]) and "email" not in extras["reviews"][0]
+
+    # --- a review sent from the website waits for approval
+    sent = {"author": "Olga Petrova", "company": "Zavod", "role": "HR", "text": "We hired six welders and all of them started on time.", "rating": 5, "email": "olga@example.com", "lang": "en", "consent": True}
+    assert client.post("/api/public/reviews", json={**sent, "consent": False}).json()["detail"] == "consent_required"
+    assert client.post("/api/public/reviews", json={**sent, "text": "Too short"}).status_code == 422
+    assert client.post("/api/public/reviews", json={**sent, "email": "nope"}).json()["detail"] == "invalid_email"
+    assert client.post("/api/public/reviews", json={**sent, "website": "http://spam"}).status_code == 200  # honeypot
+    assert client.post("/api/public/reviews", json=sent).status_code == 200
+    assert len(client.get("/api/public/reviews").json()["items"]) == 2  # still only the published ones
+    assert client.get("/api/admin/reviews").status_code == 401
+    listed = client.get("/api/admin/reviews", headers=admin).json()["items"]
+    assert len(listed) == 3 and listed[0]["status"] == "new" and listed[0]["email"] == "olga@example.com"
+    assert client.get("/api/admin/dashboard", headers=admin).json()["counts"]["reviews_new"] == 1
+    rid = listed[0]["id"]
+    approved = client.put(f"/api/admin/reviews/{rid}", json={"published": True, "text_ru": "Мы наняли шесть сварщиков."}, headers=admin).json()
+    assert approved["published"] and approved["status"] == "read" and approved["text_en"].startswith("We hired")
+    public = client.get("/api/public/reviews").json()["items"]
+    assert len(public) == 3 and all("email" not in item and "status" not in item for item in public)
+    assert client.put(f"/api/admin/reviews/{rid}", json={"source_url": "javascript:alert(1)"}, headers=admin).json()["detail"] == "invalid_url"
+
+    # --- clients: the logo is public only while the client is published
+    assert client.post("/api/admin/clients", json={"name": ""}, headers=admin).json()["detail"] == "name_required"
+    c = client.post("/api/admin/clients", json={"name": "Stroy Group", "url": "https://example.com"}, headers=admin).json()
+    assert c["published"] and c["order"] == 5
+    img = client.post(f"/api/admin/clients/{c['id']}/image", files={"file": ("logo.png", png_bytes(), "image/png")}, headers=admin).json()["image_id"]
+    assert img and client.get(f"/api/public/files/{img}").status_code == 200
+    client.put(f"/api/admin/clients/{c['id']}", json={"published": False}, headers=admin)
+    assert client.get(f"/api/public/files/{img}").status_code == 404
+    assert client.get(f"/api/admin/clients/{c['id']}/image", headers=admin).status_code == 200
+    assert len(client.get("/api/public/extras").json()["clients"]) == 4
+    assert client.delete(f"/api/admin/clients/{c['id']}/image", headers=admin).json()["image_id"] == ""
+    assert client.delete(f"/api/admin/clients/{c['id']}", headers=admin).status_code == 200
+
+    # --- team
+    m = client.post("/api/admin/team", json={"name": "Anna Smirnova", "role_ru": "Рекрутер", "role_en": "Recruiter"}, headers=admin).json()
+    assert [p["name"] for p in client.get("/api/public/extras").json()["team"]][-1] == "Anna Smirnova"
+    assert client.delete(f"/api/admin/team/{m['id']}", headers=admin).status_code == 200
+
+    # --- articles: address made from the title, drafts hidden, list without the full text
+    assert client.post("/api/admin/articles", json={"summary_en": "No title"}, headers=admin).status_code == 400
+    a1 = client.post("/api/admin/articles", json={"title_ru": "Квота на 2028 год", "title_en": "", "body_ru": "Текст", "category": "employers", "published": False}, headers=admin).json()
+    assert a1["slug"] == "kvota-na-2028-god" and a1["date"]
+    a2 = client.post("/api/admin/articles", json={"title_ru": "Квота на 2028 год", "category": "employers"}, headers=admin).json()
+    assert a2["slug"] == "kvota-na-2028-god-2"
+    assert client.get(f"/api/public/articles/{a1['slug']}").status_code == 404  # draft
+    assert client.get(f"/api/public/articles/{a2['slug']}").json()["title_ru"] == "Квота на 2028 год"
+    employers = client.get("/api/public/articles", params={"category": "employers"}).json()
+    assert employers["total"] == 2 and "body_ru" not in employers["items"][0]
+    assert client.get("/api/public/articles", params={"category": "nope"}).status_code == 422
+    assert client.get("/api/public/articles", params={"limit": 2}).json()["total"] == 4
+    renamed = client.put(f"/api/admin/articles/{a2['id']}", json={"slug": "Quota 2028!"}, headers=admin).json()
+    assert renamed["slug"] == "quota-2028"
+    for item in (a1, a2):
+        assert client.delete(f"/api/admin/articles/{item['id']}", headers=admin).status_code == 200
+    assert client.delete(f"/api/admin/reviews/{rid}", headers=admin).status_code == 200
+
+    # --- "call me back": a phone number is enough, an email is not required
+    assert client.post("/api/public/messages", json={"type": "callback", "name": "Pavel", "email": "", "phone": "12", "consent": True}).json()["detail"] == "phone_required"
+    assert client.post("/api/public/messages", json={"type": "callback", "name": "Pavel", "email": "", "phone": "+7 900 000-00-00", "consent": True}).status_code == 200
+    calls = client.get("/api/admin/messages", params={"type": "callback"}, headers=admin).json()["items"]
+    assert len(calls) == 1 and calls[0]["phone"] == "+7 900 000-00-00"
+    assert client.delete(f"/api/admin/messages/{calls[0]['id']}", headers=admin).status_code == 200
+
+
 def test_settings_and_demo_cleanup(client, admin):
     s = client.get("/api/admin/settings", headers=admin).json()
     # The contact phone and the note on who answers it come with the defaults.
@@ -377,6 +450,19 @@ def test_settings_and_demo_cleanup(client, admin):
     site = client.get("/api/public/site").json()["settings"]
     assert site["phone"] == "+7 000 000-00-00" and len(site["visa_steps"]) == 8 and len(site["faqs"]) == 6
     assert site["phone_label_en"] == "Sales office" and site["phone_label_ru"] == s["phone_label_ru"]
+    # Home page blocks: empty rows are dropped, links must be real web addresses.
+    blocks = {
+        "figures": [{"value": "12", "label_ru": "лет в подборе", "label_en": "years in recruitment"}, {"value": "", "label_ru": "", "label_en": ""}],
+        "ratings": [{"platform": "Yandex Maps", "rating": "4.9", "count": "56", "url": "https://yandex.ru/maps/org/1"}],
+        "guarantees": [{"title_ru": "Замена", "title_en": "Replacement", "text_ru": "По договору.", "text_en": "As in the contract."}],
+        "video_url": "https://rutube.ru/video/0123456789abcdef0123456789abcdef/",
+        "social_vk": "https://vk.com/akberimpex",
+    }
+    saved = client.put("/api/admin/settings", json=blocks, headers=admin).json()
+    assert len(saved["figures"]) == 1 and saved["ratings"][0]["rating"] == "4.9" and saved["social_vk"].endswith("akberimpex")
+    assert client.get("/api/public/site").json()["settings"]["guarantees"][0]["title_en"] == "Replacement"
+    for bad in ({"social_max": "max.ru/akber"}, {"video_url": "javascript:alert(1)"}, {"ratings": [{"platform": "2GIS", "rating": "5", "count": "", "url": "ftp://x"}]}):
+        assert client.put("/api/admin/settings", json=bad, headers=admin).json()["detail"] == "invalid_url"
     # Clearing a field in the admin panel wins over the default.
     cleared = client.put("/api/admin/settings", json={"phone": "", "phone_label_en": ""}, headers=admin).json()
     assert cleared["phone"] == "" and cleared["phone_label_en"] == ""
@@ -389,9 +475,12 @@ def test_settings_and_demo_cleanup(client, admin):
     assert client.get(f"/api/public/files/{hero}").status_code == 404
 
     dash = client.get("/api/admin/dashboard", headers=admin).json()
-    assert dash["demo"] == 20 and dash["counts"]["jobs_published"] == 8
+    # 12 candidates + 8 vacancies + 12 sample reviews, clients, team members and articles
+    assert dash["demo"] == 32 and dash["counts"]["jobs_published"] == 8
     r = client.delete("/api/admin/demo-data", headers=admin)
-    assert r.json() == {"candidates": 12, "jobs": 8}
+    assert r.json() == {"candidates": 12, "jobs": 8, "content": 12}
+    extras = client.get("/api/public/extras").json()
+    assert [d for kind in ("reviews", "clients", "team", "articles") for d in extras[kind] if d["demo"]] == []
     stats = client.get("/api/public/site").json()["stats"]
     assert stats["jobs"] == 0 and stats["profiles"] == 0 and stats["placed"] == 0
     assert stats["departments"] == 7  # departments stay
@@ -475,3 +564,28 @@ def test_product_catalogue(client, admin):
     assert r.status_code == 200
     items = client.get("/api/admin/messages", params={"type": "product"}, headers=admin).json()["items"]
     assert len(items) == 1 and items[0]["product"] == "Basmati rice" and items[0]["status"] == "new"
+
+
+def test_starter_articles_are_hidden_drafts(client, admin):
+    """On a site without demo data the starter articles arrive unpublished."""
+    from app.db import get_db
+    from app.routers import content
+
+    for item in client.get("/api/admin/articles", headers=admin).json()["items"]:
+        client.delete(f"/api/admin/articles/{item['id']}", headers=admin)
+    assert get_db().meta.find_one({"_id": "articles_seeded"})  # already decided at start-up: demo articles were there
+    content.seed_starter_articles()
+    assert client.get("/api/admin/articles", headers=admin).json()["items"] == []  # once only
+
+    get_db().meta.delete_one({"_id": "articles_seeded"})
+    content.seed_starter_articles()
+    drafts = client.get("/api/admin/articles", headers=admin).json()["items"]
+    assert len(drafts) == 3 and not any(d["published"] for d in drafts) and not any(d.get("demo") for d in drafts)
+    assert client.get("/api/public/articles").json()["items"] == []
+    assert client.get("/api/public/extras").json()["articles"] == []
+    assert client.get(f"/api/public/articles/{drafts[0]['slug']}").status_code == 404
+
+    client.put(f"/api/admin/articles/{drafts[0]['id']}", json={"published": True}, headers=admin)
+    assert [a["slug"] for a in client.get("/api/public/articles").json()["items"]] == [drafts[0]["slug"]]
+    content.seed_starter_articles()
+    assert len(client.get("/api/admin/articles", headers=admin).json()["items"]) == 3

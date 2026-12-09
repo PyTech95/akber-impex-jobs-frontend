@@ -13,7 +13,7 @@ from pymongo.errors import PyMongoError
 
 from .config import settings
 from .db import ensure_indexes, get_db
-from .routers import admin, auth, catalog, me, public
+from .routers import admin, auth, catalog, content, me, public
 from .seed import ensure_admin, seed_demo_data
 
 logging.basicConfig(level=logging.INFO)
@@ -25,6 +25,8 @@ async def lifespan(_: FastAPI):
     ensure_admin()
     if settings.seed_demo:
         seed_demo_data()
+        content.seed_demo_content()
+    content.seed_starter_articles()
     if settings.seed_products:
         catalog.seed_products()
     yield
@@ -47,6 +49,8 @@ app.include_router(me.router)
 app.include_router(admin.router)
 app.include_router(catalog.public_router)
 app.include_router(catalog.admin_router)
+app.include_router(content.public_router)
+app.include_router(content.admin_router)
 
 
 @app.get("/api/health")

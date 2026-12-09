@@ -139,7 +139,8 @@
 
 @media (max-width: 900px) {
   .adm {
-    grid-template-columns: 1fr;
+    /* minmax(0, …) lets wide tables scroll inside their card instead of stretching the page */
+    grid-template-columns: minmax(0, 1fr);
   }
   .adm-side {
     position: fixed;

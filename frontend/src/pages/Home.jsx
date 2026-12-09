@@ -10,6 +10,10 @@ import { Empty, Faq, SectionHead } from '../components/ui.jsx';
 import { ContactDetails } from './Contact.jsx';
 import { ProductsTeaser } from './Products.jsx';
 import { MAP_HEIGHT, MAP_LAND, MAP_PINS, MAP_WIDTH } from '../lib/worldMap.js';
+import { useExtras } from '../lib/extras.js';
+import {
+  ClientsStrip, Funnel, Guarantees, NewsBlock, Problems, RatingBadges, RequestBand, ReviewsBlock, Services, StatStrip, VideoBlock,
+} from './HomeSections.jsx';
 
 // India → Russia route on a real world map (coastlines only, no borders).
 // The pins stand on New Delhi and Moscow; the map is positioned with CSS
@@ -21,15 +25,32 @@ function HeroRoute({ from, to }) {
     <div className="hero__route" aria-hidden="true">
       <div className="hero__map">
         <svg className="hero__land" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}>
+          <defs>
+            {/* the route is drawn from India to Russia once, when the page opens */}
+            <mask id="hero-arc-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={MAP_WIDTH} height={MAP_HEIGHT}>
+              <path className="hero__arc-reveal" d={arc} pathLength="100" />
+            </mask>
+          </defs>
           <path id="hero-land" d={MAP_LAND} />
           <use href="#hero-land" x={-MAP_WIDTH} />
           <use href="#hero-land" x={MAP_WIDTH} />
-          <path className="hero__arc" d={arc} vectorEffect="non-scaling-stroke" />
+          <g mask="url(#hero-arc-mask)">
+            <path className="hero__arc" d={arc} vectorEffect="non-scaling-stroke" />
+          </g>
+          {/* a light that keeps travelling along the route */}
+          <g className="hero__flyer" opacity="0">
+            <circle className="hero__flyer-halo" r="9" />
+            <circle r="3.2" />
+            <animateMotion dur="3.6s" begin="2.6s" repeatCount="indefinite" path={arc} calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" />
+            <animate attributeName="opacity" dur="3.6s" begin="2.6s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.14;0.82;1" />
+          </g>
         </svg>
         <span className="hero__point hero__point--to" style={{ left: `${moscow.left}%`, top: `${moscow.top}%` }}>
+          <i className="hero__ping" />
           <span>{to}</span>
         </span>
         <span className="hero__point hero__point--from" style={{ left: `${delhi.left}%`, top: `${delhi.top}%` }}>
+          <i className="hero__ping" />
           <span>{from}</span>
         </span>
       </div>
@@ -85,6 +106,7 @@ function JobSearch({ cities }) {
 export default function Home() {
   const { t, tr, link } = useI18n();
   const { settings, departments, stats } = useSite();
+  const extras = useExtras();
   usePageMeta('', '');
 
   const [jobs, setJobs] = useState({ items: [], cities: [] });
@@ -115,6 +137,8 @@ export default function Home() {
     [stats.profiles, t('home.stats.profiles')],
     [stats.placed, t('home.stats.placed')],
     [stats.departments, t('home.stats.departments')],
+    // the company's own numbers, entered in the admin panel
+    ...(settings.figures || []).map((figure) => [figure.value, tr(figure, 'label')]),
   ];
 
   return (
@@ -178,22 +202,20 @@ export default function Home() {
               <li key={item}><Check />{item}</li>
             ))}
           </ul>
+          <RatingBadges ratings={settings.ratings} className="hero__ratings" />
         </div>
       </section>
 
       {/* Numbers, counted live from the database */}
       <section className="section--tight" style={{ paddingTop: 12 }}>
         <div className="container">
-          <div className="stats">
-            {statItems.map(([value, label]) => (
-              <div className="stat" key={label}>
-                <div className="stat__value">{value}</div>
-                <div className="stat__label">{label}</div>
-              </div>
-            ))}
-          </div>
+          <StatStrip items={statItems} />
         </div>
       </section>
+
+      {/* Client logos and the list of services */}
+      <ClientsStrip clients={extras.clients} />
+      <Services />
 
       {/* Departments */}
       {departments.length ? (
@@ -269,6 +291,9 @@ export default function Home() {
         </section>
       ) : null}
 
+      {/* Why hiring abroad alone is hard */}
+      <Problems />
+
       {/* Employers */}
       <section className="section section--deep" id="employers">
         <div className="container split">
@@ -303,6 +328,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* How candidates are selected, guarantees, and a quick way to send a request */}
+      <Funnel />
+      <Guarantees items={settings.guarantees} />
+      <RequestBand />
+      <VideoBlock url={settings.video_url} title={tr(settings, 'video_title')} />
 
       {/* Products the company supplies */}
       <ProductsTeaser />
@@ -366,6 +397,10 @@ export default function Home() {
           </div>
         </section>
       ) : null}
+
+      {/* Reviews, then news and articles */}
+      <ReviewsBlock reviews={extras.reviews} total={extras.reviews_total} ratings={settings.ratings} />
+      <NewsBlock articles={extras.articles} />
 
       {/* FAQ */}
       {settings.faqs?.length ? (

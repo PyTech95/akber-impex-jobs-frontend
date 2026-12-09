@@ -90,6 +90,7 @@ def build_candidate_pdf(
     photo: Optional[bytes] = None,
     lang: str = "en",
     include_private: bool = True,
+    show_status: bool = True,
 ) -> bytes:
     lang = lang if lang in LABELS else "en"
     t = LABELS[lang]
@@ -166,7 +167,7 @@ def build_candidate_pdf(
     row(t["education"], c.get("education"))
     if c.get("has_passport") is not None:
         row(t["passport"], t["yes"] if c.get("has_passport") else t["no"])
-    if include_private:
+    if include_private and show_status:  # the agency's internal status, not for the candidate's own copy
         row(t["status"], STATUS[lang].get(c.get("status", ""), c.get("status", "")))
 
     if include_private and (c.get("email") or c.get("phone")):

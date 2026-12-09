@@ -1,7 +1,8 @@
 """The signed-in candidate's own profile, resume and applications."""
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
 from ..db import get_db, now, oid, ser
+from ..pdf import build_candidate_pdf
 from ..schemas import ApplyIn, ProfileIn
 from ..security import require_candidate
 from ..storage import candidate_photo_response, delete_file, file_response, read_file, save_image, save_resume
@@ -85,6 +86,24 @@ def download_resume(user: dict = Depends(require_candidate)):
         raise HTTPException(status_code=404, detail="Not found")
     data, name, content_type, _ = found
     return file_response(data, name, content_type)
+
+
+@router.get("/cv")
+def own_cv(lang: str = Query("en", pattern="^(ru|en)$"), user: dict = Depends(require_candidate)):
+    """The candidate's own profile as a ready-to-send PDF (the "CV builder")."""
+    candidate = _own(user)
+    department = ""
+    if candidate.get("department_id"):
+        found = get_db().departments.find_one({"_id": oid(candidate["department_id"])})
+        if found:
+            department = found.get(f"name_{lang}") or found.get("name_en") or found.get("name_ru", "")
+    photo = read_file(candidate.get("photo_id"))
+    # The candidate's own copy: contacts are included, the agency's notes and status are not.
+    data = build_candidate_pdf(
+        {**candidate, "notes": ""}, department, photo[0] if photo else None, lang, show_status=False
+    )
+    name = "".join(ch if ch.isalnum() else "-" for ch in candidate.get("full_name", "")).strip("-") or "CV"
+    return file_response(data, f"CV-{name}.pdf"[:80], "application/pdf")
 
 
 @router.get("/photo")

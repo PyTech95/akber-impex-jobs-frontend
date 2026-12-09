@@ -5,6 +5,8 @@ import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { useSite } from '../lib/site.jsx';
 import { MessageForm } from '../components/forms.jsx';
 import { Faq, Notice, PageHead, SectionHead } from '../components/ui.jsx';
+import { useExtras } from '../lib/extras.js';
+import { ClientsStrip, Funnel, Guarantees, TeamBlock } from './HomeSections.jsx';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -69,6 +71,7 @@ export function Visa() {
 export function About() {
   const { t, tr, link } = useI18n();
   const { settings, stats } = useSite();
+  const extras = useExtras();
   usePageMeta(t('about.title'), t('about.lead'));
   const paragraphs = tr(settings, 'about').split(/\n{2,}/).filter(Boolean);
 
@@ -117,6 +120,9 @@ export function About() {
         </div>
       </section>
 
+      <TeamBlock team={extras.team} />
+      <ClientsStrip clients={extras.clients} />
+
       <section className="section">
         <div className="container">
           <SectionHead
@@ -149,6 +155,7 @@ export function About() {
 export function Employers() {
   const { t } = useI18n();
   const { settings } = useSite();
+  const extras = useExtras();
   const [params] = useSearchParams();
   usePageMeta(t('employers.title'), t('employers.lead'));
   const steps = t('home.employers.steps');
@@ -186,6 +193,9 @@ export function Employers() {
           </aside>
         </div>
       </section>
+      <Funnel />
+      <Guarantees items={settings.guarantees} />
+      <ClientsStrip clients={extras.clients} />
     </>
   );
 }

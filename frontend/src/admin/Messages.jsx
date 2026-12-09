@@ -63,6 +63,7 @@ export default function Messages() {
             <option value="contact">{t('admin.msgs.type_contact')}</option>
             <option value="employer">{t('admin.msgs.type_employer')}</option>
             <option value="product">{t('admin.msgs.type_product')}</option>
+            <option value="callback">{t('admin.msgs.type_callback')}</option>
           </select>
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label={t('admin.cand.status')}>
             <option value="">{t('admin.cand.all_statuses')}</option>
@@ -75,10 +76,12 @@ export default function Messages() {
             <div className="msg__head">
               <div>
                 <b>{m.name}</b>{' '}
-                <span className={`badge ${m.type === 'employer' ? 'badge--gold' : m.type === 'product' ? 'badge--green' : 'badge--blue'}`}>{t(`admin.msgs.type_${m.type}`)}</span>
+                <span className={`badge ${m.type === 'employer' || m.type === 'callback' ? 'badge--gold' : m.type === 'product' ? 'badge--green' : 'badge--blue'}`}>{t(`admin.msgs.type_${m.type}`)}</span>
                 <div className="msg__meta">
-                  <a href={`mailto:${m.email}`}>{m.email}</a>
-                  {m.phone ? <span>{m.phone}</span> : null}
+                  {m.email ? <a href={`mailto:${m.email}`}>{m.email}</a> : null}
+                  {m.phone ? (
+                    m.type === 'callback' ? <a href={`tel:${m.phone.replace(/[^\d+]/g, '')}`}><b>{m.phone}</b></a> : <span>{m.phone}</span>
+                  ) : null}
                   {m.city ? <span>{m.city}</span> : null}
                   <span>{dateTime(m.created_at, lang)}</span>
                 </div>
