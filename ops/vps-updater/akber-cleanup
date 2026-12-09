@@ -1,0 +1,264 @@
+#!/usr/bin/python3
+"""Remove unused AKBER source/UI releases; preserve live code and all private data."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+WWW = Path('/var/www')
+PROC = Path('/proc')
+STATE = Path('/var/lib/akber-impex-main-cutover')
+LOCKS = Path('/run/lock')
+NGINX = Path('/etc/nginx')
+UNIT = 'akber-impex-main-stage.service'
+NAME = re.compile(r'akber-impex-(release|ui|main)-([0-9a-f]{12})\Z')
+
+
+class Stop(Exception):
+    pass
+
+
+def run(*args):
+    result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            timeout=30, check=False)
+    if result.returncode:
+        raise Stop(f'{args[0]} check failed; cleanup stopped.')
+    return result.stdout.decode('utf-8', 'replace')
+
+
+def acquire_locks():
+    handles = []
+    for suffix in ('update-command', 'main-cutover', 'main-stage', 'release-build'):
+        fd = os.open(LOCKS / f'akber-impex-{suffix}.lock',
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        handles.append(fd)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop('An AKBER update is running. Retry cleanup when it finishes.')
+    return handles
+
+
+def health():
+    value = json.loads(run('curl', '--noproxy', '*', '--max-time', '10', '-fsS',
+                           'http://127.0.0.1:8151/healthz'))
+    if value.get('status') != 'ok' or value.get('database') != 'ok':
+        raise Stop('The live application/database health check failed.')
+
+
+def live_snapshot():
+    pid = run('systemctl', 'show', '--property=MainPID', '--value', UNIT).strip()
+    if not pid.isdigit() or int(pid) <= 0:
+        raise Stop('The live AKBER process could not be identified.')
+    process = PROC / pid
+    cwd = Path(os.readlink(process / 'cwd'))
+    release = cwd.parent
+    match = NAME.fullmatch(release.name)
+    if cwd.name != 'backend' or release.parent != WWW or not match or match[1] != 'release':
+        raise Stop('The live backend has an unexpected location.')
+    env = dict(item.split(b'=', 1) for item in (process / 'environ').read_bytes().split(b'\0')
+               if b'=' in item)
+    frontend = Path(os.fsdecode(env[b'FRONTEND_DIST'])) if env.get(b'FRONTEND_DIST') else release / 'frontend/dist'
+    protected = {release: 'live backend and source'}
+    ui_match = NAME.fullmatch(frontend.name)
+    if frontend.parent == WWW and ui_match and ui_match[1] == 'ui':
+        source = WWW / f'akber-impex-release-{ui_match[2]}'
+        protected[frontend] = 'live frontend'
+    elif frontend.name == 'dist' and frontend.parent.name == 'frontend':
+        source = frontend.parent.parent
+        source_match = NAME.fullmatch(source.name)
+        if source.parent != WWW or not source_match or source_match[1] != 'release':
+            raise Stop('The frontend source location is unexpected.')
+    else:
+        raise Stop('The live frontend has an unexpected location.')
+    protected[source] = 'live frontend source needed by akber-update'
+    for path in protected:
+        if path.is_symlink() or not path.is_dir():
+            raise Stop('A live release directory is missing or is a symlink.')
+    for path in {release, source}:
+        if not (path / '.git').is_dir() or (path / '.git').is_symlink():
+            raise Stop('Live Git metadata is missing or shared.')
+        if (path / '.git/objects/info/alternates').exists():
+            raise Stop('Live Git objects use an external directory; cleanup stopped.')
+    if (frontend / 'index.html').read_bytes() != (source / 'frontend/dist/index.html').read_bytes():
+        raise Stop('The live frontend differs from its source build.')
+    return (pid, str(cwd), str(frontend)), protected
+
+
+def service_references():
+    names = {UNIT}
+    for args in (
+        ('list-unit-files', '--type=service', '--no-legend', '--no-pager'),
+        ('list-units', '--all', '--type=service', '--no-legend', '--no-pager', '--plain'),
+    ):
+        for word in run('systemctl', *args).split():
+            if re.fullmatch(r'akber[\w.@-]*\.service', word):
+                names.add(word)
+    props = ','.join(('WorkingDirectory', 'RootDirectory', 'RootImage', 'ExecStart',
+                      'ExecStartPre', 'ExecStartPost', 'ExecStop', 'ExecStopPost',
+                      'ExecReload', 'ReadOnlyPaths', 'ReadWritePaths', 'BindPaths',
+                      'BindReadOnlyPaths', 'Environment', 'EnvironmentFiles',
+                      'FragmentPath', 'DropInPaths'))
+    # Captured privately; environment values are never printed or saved.
+    return run('systemctl', 'show', '--no-pager', f'--property={props}', '--', *sorted(names))
+
+
+def referenced_by_processes(paths):
+    used = set()
+    prefixes = {path: str(path) + '/' for path in paths}
+
+    def mark(value):
+        for path, prefix in prefixes.items():
+            if value == str(path) or prefix in value:
+                used.add(path)
+
+    for process in PROC.iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            links = [process / 'cwd', process / 'exe', process / 'root']
+            try:
+                links.extend((process / 'fd').iterdir())
+            except FileNotFoundError:
+                pass
+            for link in links:
+                try:
+                    mark(os.readlink(link))
+                except FileNotFoundError:
+                    pass
+            try:
+                mark((process / 'maps').read_text(errors='replace'))
+            except (FileNotFoundError, ProcessLookupError):
+                pass
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    return used
+
+
+def mounts():
+    def unescape(value):
+        return re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), value)
+    points = []
+    for line in (PROC / 'self/mountinfo').read_text().splitlines():
+        fields = line.split()
+        points.append(Path(unescape(fields[4])))
+        source_root = unescape(fields[3])
+        if source_root.startswith(str(WWW) + '/akber-impex-'):
+            points.append(Path(source_root))
+    return points
+
+
+def nginx_references():
+    pieces = []
+    if NGINX.exists():
+        for path in NGINX.rglob('*'):
+            pieces.append(str(path.resolve()))
+            if path.is_file() and path.stat().st_size < 2_000_000:
+                pieces.append(path.read_text(errors='replace'))
+    return '\n'.join(pieces)
+
+
+def inventory(protected):
+    items = []
+    for path in sorted(WWW.iterdir()):
+        if not NAME.fullmatch(path.name):
+            continue
+        info = path.lstat()
+        if path.is_symlink() or not stat.S_ISDIR(info.st_mode):
+            protected[path] = 'not a regular release directory'
+            continue
+        if info.st_uid != 0 or info.st_mode & 0o022:
+            protected[path] = 'directory is not exclusively managed by root'
+            continue
+        items.append((path, (info.st_dev, info.st_ino)))
+    return items
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply', action='store_true', help='delete the unused release directories')
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        raise Stop('Run this command in the VPS root terminal.')
+    if not shutil.rmtree.avoids_symlink_attacks:
+        raise Stop('This Python does not support protected directory removal.')
+    if WWW.is_symlink() or not WWW.is_dir():
+        raise Stop('/var/www must be a real directory.')
+    lock_handles = acquire_locks()
+    if (STATE / 'universal-update-inflight').exists():
+        raise Stop('An unfinished update needs recovery. Run akber-update first.')
+    initial, protected = live_snapshot()
+    protected[WWW / 'akber-impex'] = 'original project directory'
+    health()
+    items = inventory(protected)
+    refs = service_references()
+    nginx = nginx_references()
+    used = referenced_by_processes(path for path, _ in items)
+    mounted = mounts()
+    for path, _ in items:
+        if path in protected:
+            continue
+        if str(path) in refs:
+            protected[path] = 'referenced by an AKBER service configuration'
+        elif str(path) in nginx:
+            protected[path] = 'referenced by Nginx configuration'
+        elif path in used:
+            protected[path] = 'used by a running process'
+        elif any(point == path or path in point.parents for point in mounted):
+            protected[path] = 'contains a filesystem mount'
+    # A symlink inside a retained release can refer to another source version.
+    # Stop rather than break that dependency or expand deletion outside /var/www.
+    removable = [entry for entry in items if entry[0] not in protected]
+    for retained in protected:
+        children = [retained] if retained.is_symlink() else retained.rglob('*') if retained.is_dir() else []
+        for child in children:
+            if child.is_symlink():
+                destination = child.resolve()
+                for path, _ in removable:
+                    if destination == path or path in destination.parents:
+                        raise Stop('A retained release links to an older release. Inspect before cleanup.')
+    print('Original /var/www/akber-impex and all /var/lib data are preserved.', flush=True)
+    for path, reason in sorted(protected.items()):
+        print(f'KEEP    {path} ({reason})', flush=True)
+    for path, _ in removable:
+        print(f'REMOVE  {path}', flush=True)
+    if not args.apply:
+        print('Preview only. Add --apply to remove the listed unused folders.')
+        return
+    if service_references() != refs or live_snapshot()[0] != initial:
+        raise Stop('The service configuration changed; no cleanup was started.')
+    basefd = os.open(WWW, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    deleted = 0
+    try:
+        for path, identity in removable:
+            if live_snapshot()[0] != initial or (STATE / 'universal-update-inflight').exists():
+                raise Stop('The running application changed; further cleanup stopped.')
+            info = os.stat(path.name, dir_fd=basefd, follow_symlinks=False)
+            if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != identity:
+                raise Stop('A release directory changed; further cleanup stopped.')
+            if path in referenced_by_processes([path]) or any(point == path or path in point.parents for point in mounts()):
+                print(f'KEEP    {path} (became busy)', flush=True)
+                continue
+            shutil.rmtree(path.name, dir_fd=basefd)
+            deleted += 1
+            print(f'DELETED {path}', flush=True)
+    finally:
+        os.close(basefd)
+    health()
+    if live_snapshot()[0] != initial:
+        raise Stop('The running application changed. Check its current status.')
+    print(f'Cleanup complete: {deleted} old folder(s) removed. Live AKBER and database are healthy.')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (Stop, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f'Cleanup stopped: {exc}', file=sys.stderr)
+        sys.exit(1)
