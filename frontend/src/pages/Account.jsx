@@ -182,6 +182,28 @@ function FilesTab({ profile, onSaved }) {
         </Field>
         {state.ok === 'photo' ? <Notice kind="ok">{t('common.saved')}</Notice> : null}
       </div>
+      {/* CV builder: the profile as a ready PDF, in either language */}
+      <div className="panel" style={{ gridColumn: '1 / -1' }}>
+        <div className="row row--between">
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h2 className="h3">{t('account.cv_title')}</h2>
+            <p className="muted small" style={{ marginTop: 6 }}>{t('account.cv_text')}</p>
+          </div>
+          <span className="row" style={{ gap: 10 }}>
+            {['en', 'ru'].map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`btn btn--sm ${code === 'en' ? 'btn--primary' : 'btn--outline'}`}
+                onClick={() => api.download('/api/me/cv', { lang: code }, 'CV.pdf').catch((error) => setState({ busy: '', error: errorText(error), ok: '' }))}
+              >
+                <Download />
+                {t(`account.cv_${code}`)}
+              </button>
+            ))}
+          </span>
+        </div>
+      </div>
       {state.error ? <Notice kind="error">{state.error}</Notice> : null}
     </div>
   );

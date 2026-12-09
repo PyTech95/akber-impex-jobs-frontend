@@ -10,6 +10,7 @@ from ..schemas import MessageIn
 from ..seed import get_settings_doc, new_candidate
 from ..storage import candidate_photo_response, file_response, read_file, read_upload, store_resume
 from .catalog import is_public_product_image
+from .content import is_public_content_image
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -157,12 +158,13 @@ def candidate_detail(candidate_id: str):
 @router.get("/files/{file_id}")
 def public_file(file_id: str):
     """Only publish the current site image, images of products shown on the
-    website, or a currently published candidate's photo."""
+    website, pictures of published reviews, clients, team members and articles,
+    or a currently published candidate's photo."""
     db = get_db()
     if db.candidates.find_one({"photo_id": file_id, "site_section": {"$in": list(PUBLIC_SECTIONS)}}, {"_id": 1}):
         return candidate_photo_response(file_id)
     is_site_image = db.settings.find_one({"_id": "site", "hero_image_id": file_id}, {"_id": 1})
-    if not is_site_image and not is_public_product_image(file_id):
+    if not is_site_image and not is_public_product_image(file_id) and not is_public_content_image(file_id):
         raise HTTPException(status_code=404, detail="Not found", headers={"Cache-Control": "no-store"})
     found = read_file(file_id)
     if not found or found[3] != "image":
@@ -264,11 +266,17 @@ def apply(
 
 @router.post("/messages")
 def send_message(body: MessageIn):
-    """Contact form and employer staffing request."""
+    """Contact form, employer staffing request, product enquiry and call-back request."""
     if body.website.strip():
         return {"ok": True}
     email = body.email.strip().lower()
-    if not valid_email(email):
+    if body.type == "callback":
+        # "Call me back" needs a phone number; the email is optional there.
+        if sum(ch.isdigit() for ch in body.phone) < 7:
+            raise HTTPException(status_code=400, detail="phone_required")
+        if email and not valid_email(email):
+            raise HTTPException(status_code=400, detail="invalid_email")
+    elif not valid_email(email):
         raise HTTPException(status_code=400, detail="invalid_email")
     if not body.consent:
         raise HTTPException(status_code=400, detail="consent_required")

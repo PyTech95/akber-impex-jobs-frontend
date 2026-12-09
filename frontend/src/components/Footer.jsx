@@ -1,13 +1,21 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/index.jsx';
 import { useSite } from '../lib/site.jsx';
+import { safeUrl, useExtras } from '../lib/extras.js';
 import { NAV_ITEMS } from './Header.jsx';
 import { LogoMark } from './ui.jsx';
 
 export default function Footer() {
   const { t, tr, link } = useI18n();
   const { settings } = useSite();
+  const extras = useExtras();
   const year = new Date().getFullYear();
+  const socials = [
+    ['VK', settings.social_vk],
+    ['MAX', settings.social_max],
+    [t('footer.dzen'), settings.social_dzen],
+    ['TenChat', settings.social_tenchat],
+  ].filter(([, url]) => safeUrl(url));
 
   return (
     <footer className="site-footer">
@@ -22,6 +30,14 @@ export default function Footer() {
               </span>
             </Link>
             <p style={{ marginTop: 18, maxWidth: '32ch' }}>{t('footer.about')}</p>
+            {socials.length ? (
+              <div className="socials" aria-label={t('footer.follow')}>
+                <span>{t('footer.follow')}</span>
+                {socials.map(([name, url]) => (
+                  <a key={name} href={url} target="_blank" rel="noreferrer">{name}</a>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div>
             <h4>{t('footer.candidates')}</h4>
@@ -40,6 +56,8 @@ export default function Footer() {
                   <li key={key}><Link to={link(path)}>{t(`nav.${key}`)}</Link></li>
                 ),
               )}
+              {extras.articles.length ? <li><Link to={link('/news')}>{t('nav.news')}</Link></li> : null}
+              <li><Link to={link('/reviews')}>{t('nav.reviews')}</Link></li>
             </ul>
           </div>
           <div>
@@ -64,6 +82,10 @@ export default function Footer() {
             <Link to="/admin">{t('footer.team_login')}</Link>
           </nav>
         </div>
+        <p className="site-footer__credit">
+          {t('footer.made_by')}{' '}
+          <a href="https://www.pytechdigital.com/" target="_blank" rel="noopener">pytechdigital.com</a>
+        </p>
       </div>
     </footer>
   );

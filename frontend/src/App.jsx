@@ -6,12 +6,17 @@ import { SiteProvider, useSite } from './lib/site.jsx';
 import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 import { Notice } from './components/ui.jsx';
+import { RequestProvider } from './components/RequestDialog.jsx';
+import { usePageFade, useScrollReveal, useScrolledFlag } from './lib/motion.js';
+import { CookieNotice } from './components/widgets.jsx';
 import Home from './pages/Home.jsx';
 import Jobs from './pages/Jobs.jsx';
 import JobDetail from './pages/JobDetail.jsx';
 import Candidates, { CandidateDetail, Placed } from './pages/Candidates.jsx';
 import Contact from './pages/Contact.jsx';
 import Products from './pages/Products.jsx';
+import News, { Article } from './pages/News.jsx';
+import Reviews from './pages/Reviews.jsx';
 import { About, Employers, NotFound, Privacy, Visa } from './pages/Info.jsx';
 import { Login, Register } from './pages/Auth.jsx';
 import Account from './pages/Account.jsx';
@@ -66,18 +71,26 @@ function PublicLayout() {
     [location, navigate],
   );
 
+  // motion: blocks fade up on scroll, pages fade in, the sticky header lifts off
+  useScrollReveal(LANGS.includes(lang));
+  usePageFade(location.pathname.replace(/^\/(ru|en)(?=\/|$)/, ''));
+  useScrolledFlag();
+
   if (!LANGS.includes(lang)) return <LanguageRedirect />;
 
   return (
     <I18nProvider lang={lang} setLang={setLang}>
-      <SkipLink />
-      <ScrollManager />
-      <Header />
-      <OfflineNotice />
-      <main id="main">
-        <Outlet />
-      </main>
-      <Footer />
+      <RequestProvider>
+        <SkipLink />
+        <ScrollManager />
+        <Header />
+        <OfflineNotice />
+        <main id="main">
+          <Outlet />
+        </main>
+        <Footer />
+        <CookieNotice />
+      </RequestProvider>
     </I18nProvider>
   );
 }
@@ -118,6 +131,9 @@ function AppRoutes() {
         <Route path="visa" element={<Visa />} />
         <Route path="employers" element={<Employers />} />
         <Route path="products" element={<Products />} />
+        <Route path="news" element={<News />} />
+        <Route path="news/:slug" element={<Article />} />
+        <Route path="reviews" element={<Reviews />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
         <Route path="login" element={<Login />} />

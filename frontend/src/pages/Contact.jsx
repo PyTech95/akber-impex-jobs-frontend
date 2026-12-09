@@ -1,6 +1,7 @@
-import { Clock, Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
+import { AtSign, Clock, Mail, MapPin, MessageCircle, Phone, Send } from 'lucide-react';
 import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { useSite } from '../lib/site.jsx';
+import { safeUrl } from '../lib/extras.js';
 import { MessageForm } from '../components/forms.jsx';
 import { PageHead } from '../components/ui.jsx';
 
@@ -10,6 +11,12 @@ export function ContactDetails() {
   const { settings } = useSite();
   const digits = (value) => (value || '').replace(/[^\d+]/g, '');
   const telegram = (settings.telegram || '').replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+  const socials = [
+    ['VK', settings.social_vk],
+    ['MAX', settings.social_max],
+    [t('footer.dzen'), settings.social_dzen],
+    ['TenChat', settings.social_tenchat],
+  ].filter(([, url]) => safeUrl(url));
 
   const items = [
     tr(settings, 'address') && [MapPin, t('contact.address'), tr(settings, 'address')],
@@ -27,6 +34,15 @@ export function ContactDetails() {
     ],
     telegram && [Send, 'Telegram', <a href={`https://t.me/${telegram}`} target="_blank" rel="noreferrer">@{telegram}</a>],
     tr(settings, 'hours') && [Clock, t('contact.hours'), tr(settings, 'hours')],
+    socials.length && [
+      AtSign,
+      t('footer.follow'),
+      <span className="contact-list__links">
+        {socials.map(([name, url]) => (
+          <a key={name} href={url} target="_blank" rel="noreferrer">{name}</a>
+        ))}
+      </span>,
+    ],
   ].filter(Boolean);
 
   return (

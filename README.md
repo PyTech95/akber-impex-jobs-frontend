@@ -22,8 +22,35 @@ panel and candidate accounts.
 | Visa and relocation, India → Russia | `/ru/visa` |
 | For employers, with a staffing request form | `/ru/employers` |
 | Products: every category and product on one page, with an enquiry form | `/ru/products` |
+| News and articles, each with its own page | `/ru/news`, `/ru/news/:slug` |
+| Reviews, with a "Leave a review" form | `/ru/reviews` |
 | About, Contact, Privacy | `/ru/about`, `/ru/contact`, `/ru/privacy` |
 | Candidate sign in, registration, account | `/ru/login`, `/ru/register`, `/ru/account` |
+
+**On every page**
+
+- Top bar with the phone, working hours, "Request a call" and "Send a request"
+- A request window (call me back / request staff) and a floating call button
+- Share buttons on vacancies and articles (VK in Russian, WhatsApp in English)
+- A short notice about data kept on the visitor's device
+- Motion: blocks fade up as they scroll into view, pages fade in, the sticky
+  header lifts off with a shadow, and on the home page the map draws the
+  India → Russia route with a light travelling along it. The code is in
+  `frontend/src/lib/motion.js` and the "Motion" part of `site.css`. Nothing
+  is hidden without scripts, and all of it is switched off for visitors whose
+  device asks for reduced motion
+- Footer credit: "Design and development by pytechdigital.com"
+
+**Home page blocks**, in order: hero with the India → Russia map and the
+company's ratings · numbers · client logos · services · departments ·
+vacancies · candidates · why hiring abroad alone is hard · for employers ·
+selection funnel · guarantees · request band · video · products · placed ·
+visa · reviews · news · FAQ · contact.
+
+Every block that states a fact about the company — ratings, the company's own
+numbers, client logos, guarantees, video, reviews, news, team, social links —
+is filled in the admin panel and **stays hidden while it is empty**. Nothing
+of that kind is hard-coded.
 
 **Language**
 
@@ -47,14 +74,26 @@ panel and candidate accounts.
   each, with photos; add, edit, reorder, hide, delete
 - Vacancies: create, edit, publish, close, mark as urgent
 - Applications from the website: status, resume download, link to the profile
-- Messages: contact form, employer requests and product enquiries
-- Site content: contact details, About text, home page photo, visa stages, FAQ
+- Messages: contact form, employer requests, product enquiries and call-back
+  requests
+- Reviews, clients, team: add, edit, order, hide, with photos and logos.
+  A review sent from the website arrives hidden with a "From the website"
+  tag and is shown only after the admin switches it on
+- News and articles: Russian and English text, category, date, cover, page
+  address; simple formatting (`## ` heading, `- ` list item, blank line
+  between paragraphs)
+- Site content: contact details, About text, home page photo, the company's
+  numbers, ratings on review platforms, guarantees, video link (RuTube,
+  VK Video or YouTube), social networks (VK, MAX, Dzen, TenChat), visa
+  stages, FAQ
 - Admin interface in Russian and English
 
 **Candidate accounts**
 
 - Registration, profile, resume and photo upload
 - One-click application with the profile resume, and application status
+- Resume builder: the filled-in profile downloads as a PDF in English or
+  Russian (**Account → Resume and photo**)
 - Visitors without an account can still apply with a form and a resume
 
 Everyone who applies becomes a candidate profile in the admin panel (hidden
@@ -105,10 +144,21 @@ Change the password afterwards in **Admin → Settings**.
 ### Demo data
 
 With `SEED_DEMO_DATA=true` an empty database is filled once with 7
-departments, 8 vacancies and 12 candidate profiles (8 available, 4 placed).
-Demo vacancies and profiles carry a "Demo / Sample" tag on the website.
+departments, 8 vacancies, 12 candidate profiles (8 available, 4 placed) and
+sample content for the new blocks: 2 reviews, 4 client tiles, 3 team members
+and 3 articles (`backend/app/content_data.py`). Everything sample carries a
+"Demo / Sample" tag on the website, and the sample reviews, clients and team
+say in their own text that they are placeholders.
 **Admin → Overview → Delete sample data** removes them all before launch;
 departments stay.
+
+### Starter articles
+
+The three articles in `backend/app/content_data.py` are real texts written
+for this site. On a site that runs without demo data they are added once to
+an empty news list as **hidden drafts**: read each one in **Admin → News and
+articles** and switch it on, or delete it. The News section and the News links
+appear on the website with the first published article.
 
 ### Product catalogue
 
@@ -190,6 +240,7 @@ backend/
     schemas.py       request models
     defaults.py      default site texts and demo data
     catalog_data.py  the client's product list, loaded once
+    content_data.py  sample reviews, clients and team (demo only), starter articles
     seed.py          first admin account, demo data
     routers/
       public.py      site data, vacancies, profiles, apply, messages
@@ -197,6 +248,7 @@ backend/
       me.py          candidate account
       admin.py       admin panel API
       catalog.py     product catalogue (public page and admin management)
+      content.py     reviews, clients, team, news (public pages and admin)
   assets/fonts/      DejaVu fonts for the PDF (Cyrillic)
   tests/             API tests
   run_demo.py        preview with an in-memory database
@@ -205,8 +257,9 @@ frontend/
     App.jsx          routes and language handling
     i18n/            ru.js, en.js, language detection
     lib/             API client, auth, site data, formatting
-    components/      header, footer, cards, forms
+    components/      header, footer, cards, forms, request window, widgets
     pages/           public pages and candidate account
+                     (HomeSections.jsx holds the home page blocks)
     admin/           admin panel
     styles/site.css  brand styles (colours and Manrope from akberimpex.ru)
 ```
@@ -221,6 +274,10 @@ frontend/
   privacy policy by its lawyer.
 - Publish candidate profiles and testimonials only with the candidate's
   consent.
+- Reviews, client logos, numbers, ratings and guarantees must be real:
+  publish a client's logo or review only with their agreement, copy ratings
+  from the review platform as they are, and write only guarantees the
+  company puts in its contracts.
 - Check with the client where candidates' personal data has to be hosted
   before choosing the hosting region.
 - Set a strong `JWT_SECRET` and admin password, and serve the site over HTTPS.

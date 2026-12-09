@@ -15,6 +15,17 @@ DEFAULT_SETTINGS = {
     "telegram": "",
     "address_ru": "Москва, Россия",
     "address_en": "Moscow, Russia",
+    # Home page blocks filled in from the admin panel. Empty = not shown.
+    "figures": [],          # the company's own numbers, next to the live counters
+    "ratings": [],          # ratings on review platforms (Yandex Maps, 2GIS, ...)
+    "guarantees": [],       # what the company guarantees to employers
+    "video_url": "",        # a RuTube, VK Video or YouTube link
+    "video_title_ru": "",
+    "video_title_en": "",
+    "social_vk": "",
+    "social_max": "",
+    "social_dzen": "",
+    "social_tenchat": "",
     "hours_ru": "Пн–Пт, 10:00–19:00 (МСК)",
     "hours_en": "Mon–Fri, 10:00–19:00 (Moscow time)",
     "about_ru": (

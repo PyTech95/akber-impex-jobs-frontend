@@ -8,6 +8,7 @@ import { api } from '../lib/api.js';
 import { lines, salary, shortDate } from '../lib/format.js';
 import { ApplyForm } from '../components/forms.jsx';
 import { DemoTag, Empty, Field, Loading, Notice, useErrorText } from '../components/ui.jsx';
+import { Share } from '../components/widgets.jsx';
 
 /** One-click application for a signed-in candidate, using the profile's resume. */
 function AccountApply({ job }) {
@@ -169,6 +170,7 @@ export default function JobDetail() {
               </>
             ) : null}
             <p className="small muted" style={{ paddingTop: 12 }}>{t('job.posted')}: {shortDate(job.created_at, lang)}</p>
+            <Share title={tr(job, 'title')} />
           </div>
 
           <aside className="detail__aside">

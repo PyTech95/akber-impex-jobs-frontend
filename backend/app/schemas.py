@@ -134,7 +134,8 @@ class ProductIn(BaseModel):
 
 
 class MessageIn(BaseModel):
-    type: Literal["contact", "employer", "product"] = "contact"
+    # "callback" is the short "call me back" request: a name and a phone number.
+    type: Literal["contact", "employer", "product", "callback"] = "contact"
     name: str = Field(min_length=2, max_length=120)
     email: str = Field(max_length=160)
     phone: str = Field(default="", max_length=40)
@@ -176,6 +177,21 @@ class Faq(BaseModel):
     a_en: str = Field(default="", max_length=2000)
 
 
+class Figure(BaseModel):
+    """One of the company's own numbers on the home page, e.g. "12" + "years in recruitment"."""
+    value: str = Field(default="", max_length=20)
+    label_ru: str = Field(default="", max_length=120)
+    label_en: str = Field(default="", max_length=120)
+
+
+class Rating(BaseModel):
+    """The company's rating on a review platform, e.g. Yandex Maps 4.9 (56 reviews)."""
+    platform: str = Field(default="", max_length=40)
+    rating: str = Field(default="", max_length=6)
+    count: str = Field(default="", max_length=12)
+    url: str = Field(default="", max_length=300)
+
+
 class SettingsIn(BaseModel):
     phone: Optional[str] = Field(None, max_length=60)
     phone_label_ru: Optional[str] = Field(None, max_length=80)
@@ -191,3 +207,77 @@ class SettingsIn(BaseModel):
     about_en: Optional[str] = Field(None, max_length=6000)
     visa_steps: Optional[List[Step]] = Field(None, max_length=20)
     faqs: Optional[List[Faq]] = Field(None, max_length=40)
+    # Home page blocks. Each one stays hidden on the website while it is empty.
+    figures: Optional[List[Figure]] = Field(None, max_length=8)
+    ratings: Optional[List[Rating]] = Field(None, max_length=6)
+    guarantees: Optional[List[Step]] = Field(None, max_length=6)
+    video_url: Optional[str] = Field(None, max_length=300)
+    video_title_ru: Optional[str] = Field(None, max_length=160)
+    video_title_en: Optional[str] = Field(None, max_length=160)
+    social_vk: Optional[str] = Field(None, max_length=200)
+    social_max: Optional[str] = Field(None, max_length=200)
+    social_dzen: Optional[str] = Field(None, max_length=200)
+    social_tenchat: Optional[str] = Field(None, max_length=200)
+
+
+# --------------------------------------------------------------------------- #
+# Reviews, clients, team and news (see routers/content.py)
+# --------------------------------------------------------------------------- #
+DATE_PATTERN = r"^(\d{4}-\d{2}-\d{2})?$"
+
+
+class ReviewIn(BaseModel):
+    author: Optional[str] = Field(None, max_length=120)
+    company: Optional[str] = Field(None, max_length=160)
+    role_ru: Optional[str] = Field(None, max_length=160)
+    role_en: Optional[str] = Field(None, max_length=160)
+    text_ru: Optional[str] = Field(None, max_length=3000)
+    text_en: Optional[str] = Field(None, max_length=3000)
+    rating: Optional[int] = Field(None, ge=0, le=5)  # 0 = no stars shown
+    date: Optional[str] = Field(None, pattern=DATE_PATTERN)
+    source_url: Optional[str] = Field(None, max_length=300)
+    order: Optional[int] = Field(None, ge=0, le=9999)
+    published: Optional[bool] = None
+
+
+class ReviewSubmit(BaseModel):
+    """A review sent from the website. It is published only after the admin approves it."""
+    author: str = Field(min_length=2, max_length=120)
+    company: str = Field(default="", max_length=160)
+    role: str = Field(default="", max_length=160)
+    text: str = Field(min_length=20, max_length=3000)
+    rating: int = Field(default=5, ge=1, le=5)
+    email: str = Field(default="", max_length=160)
+    lang: Literal["ru", "en"] = "ru"
+    consent: bool = False
+    website: str = Field(default="", max_length=200)  # honeypot, must stay empty
+
+
+class ClientIn(BaseModel):
+    name: Optional[str] = Field(None, max_length=160)
+    url: Optional[str] = Field(None, max_length=300)
+    order: Optional[int] = Field(None, ge=0, le=9999)
+    published: Optional[bool] = None
+
+
+class TeamMemberIn(BaseModel):
+    name: Optional[str] = Field(None, max_length=120)
+    role_ru: Optional[str] = Field(None, max_length=160)
+    role_en: Optional[str] = Field(None, max_length=160)
+    bio_ru: Optional[str] = Field(None, max_length=600)
+    bio_en: Optional[str] = Field(None, max_length=600)
+    order: Optional[int] = Field(None, ge=0, le=9999)
+    published: Optional[bool] = None
+
+
+class ArticleIn(BaseModel):
+    slug: Optional[str] = Field(None, max_length=120)
+    category: Optional[Literal["company", "employers", "candidates"]] = None
+    title_ru: Optional[str] = Field(None, max_length=200)
+    title_en: Optional[str] = Field(None, max_length=200)
+    summary_ru: Optional[str] = Field(None, max_length=400)
+    summary_en: Optional[str] = Field(None, max_length=400)
+    body_ru: Optional[str] = Field(None, max_length=20000)
+    body_en: Optional[str] = Field(None, max_length=20000)
+    date: Optional[str] = Field(None, pattern=DATE_PATTERN)
+    published: Optional[bool] = None

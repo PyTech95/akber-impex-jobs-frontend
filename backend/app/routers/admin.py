@@ -20,6 +20,7 @@ from ..schemas import (
 from ..security import require_admin
 from ..seed import get_settings_doc, new_candidate
 from ..storage import candidate_photo_response, delete_file, file_response, read_file, save_image, save_resume
+from .content import content_counts, delete_demo_content, valid_url
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -57,12 +58,15 @@ def dashboard():
             "applications_new": db.applications.count_documents({"status": "new"}),
             "messages_new": db.messages.count_documents({"status": "new"}),
             "jobs_published": db.jobs.count_documents({"status": "published"}),
+            "reviews_new": content_counts()["reviews_new"],
         },
         "by_status": {s: db.candidates.count_documents({"status": s}) for s in CANDIDATE_STATUSES},
         "departments": departments,
         "recent_applications": ser(list(db.applications.find().sort("created_at", -1).limit(6))),
         "recent_messages": ser(list(db.messages.find().sort("created_at", -1).limit(5))),
-        "demo": db.candidates.count_documents({"demo": True}) + db.jobs.count_documents({"demo": True}),
+        "demo": db.candidates.count_documents({"demo": True})
+        + db.jobs.count_documents({"demo": True})
+        + content_counts()["demo"],
     }
 
 
@@ -576,6 +580,15 @@ def write_settings(body: SettingsIn):
     data = {k: (v.strip() if isinstance(v, str) else v) for k, v in data.items() if v is not None}
     if data.get("email") and not valid_email(data["email"]):
         raise HTTPException(status_code=400, detail="invalid_email")
+    links = [data.get(key, "") for key in ("video_url", "social_vk", "social_max", "social_dzen", "social_tenchat")]
+    links += [(rating.get("url") or "").strip() for rating in data.get("ratings", [])]
+    if not all(valid_url(link) for link in links):
+        raise HTTPException(status_code=400, detail="invalid_url")
+    for key in ("figures", "ratings", "guarantees"):
+        if key in data:  # drop rows the admin left completely empty
+            data[key] = [
+                {k: v.strip() for k, v in row.items()} for row in data[key] if any(v.strip() for v in row.values())
+            ]
     if data:
         get_db().settings.update_one({"_id": "site"}, {"$set": data}, upsert=True)
     return get_settings_doc()
@@ -599,11 +612,12 @@ def remove_hero_image():
 
 @router.delete("/demo-data")
 def delete_demo_data():
-    """Removes the demo vacancies and demo candidate profiles before launch."""
+    """Removes the demo vacancies, demo candidate profiles and the sample
+    reviews, clients, team members and articles before launch."""
     db = get_db()
     removed = 0
     for candidate in list(db.candidates.find({"demo": True})):
         _remove_candidate(candidate)
         removed += 1
     jobs = db.jobs.delete_many({"demo": True}).deleted_count
-    return {"candidates": removed, "jobs": jobs}
+    return {"candidates": removed, "jobs": jobs, "content": delete_demo_content()}
