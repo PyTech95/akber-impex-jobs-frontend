@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
+from .. import seo
 from ..db import get_db, now, oid, rx, ser, valid_email
 from ..pdf import build_candidate_pdf
 from ..schemas import (
@@ -584,6 +585,19 @@ def write_settings(body: SettingsIn):
     links += [(rating.get("url") or "").strip() for rating in data.get("ratings", [])]
     if not all(valid_url(link) for link in links):
         raise HTTPException(status_code=400, detail="invalid_url")
+    # Search engines: keep the bare codes, whatever was pasted, and refuse what cannot be a code.
+    for key, clean in (("seo_google_verification", seo.verification_code), ("seo_yandex_verification", seo.verification_code),
+                       ("seo_metrica_id", seo.counter_id), ("seo_ga4_id", seo.ga4_id)):
+        if data.get(key):
+            data[key] = clean(data[key])
+            if not data[key]:
+                raise HTTPException(status_code=400, detail="invalid_code")
+    if "seo_pages" in data:  # only known pages, only fields that were filled in
+        data["seo_pages"] = {
+            key: {name: text.strip() for name, text in row.items() if text.strip()}
+            for key, row in data["seo_pages"].items() if key in seo.PAGE_KEYS
+        }
+        data["seo_pages"] = {key: row for key, row in data["seo_pages"].items() if row}
     for key in ("figures", "ratings", "guarantees"):
         if key in data:  # drop rows the admin left completely empty
             data[key] = [

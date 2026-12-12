@@ -4,6 +4,7 @@ Public: one read-only endpoint for the Products page.
 Admin: create, edit, hide, delete and upload images for categories and products.
 """
 import logging
+import re
 from typing import Optional
 
 from bson import ObjectId
@@ -59,6 +60,31 @@ def is_public_product_image(file_id: str) -> bool:
 
 def _clean(data: dict) -> dict:
     return {k: (v.strip() if isinstance(v, str) else v) for k, v in data.items() if v is not None}
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:60].strip("-")
+
+
+def _category_slug(category: dict) -> str:
+    """Address part of a category page (/products/<slug>), made once from its English name.
+
+    It is not changed when the category is renamed, so links and search results keep working.
+    """
+    db = get_db()
+    base = _slug(category.get("name_en", "")) or f"category-{str(category['_id'])[-6:]}"
+    slug, n = base, 1
+    while db.product_categories.find_one({"slug": slug, "_id": {"$ne": category["_id"]}}, {"_id": 1}):
+        n += 1
+        slug = f"{base}-{n}"
+    return slug
+
+
+def ensure_category_slugs() -> None:
+    """Gives an address to every category that has none yet (run at start-up)."""
+    db = get_db()
+    for category in db.product_categories.find({"slug": {"$in": [None, ""]}}).sort([("order", 1)]):
+        db.product_categories.update_one({"_id": category["_id"]}, {"$set": {"slug": _category_slug(category)}})
 
 
 def _category_or_404(category_id: str) -> dict:
@@ -127,6 +153,8 @@ def create_category(body: ProductCategoryIn):
     }
     doc.update(data)
     doc["_id"] = db.product_categories.insert_one(doc).inserted_id
+    doc["slug"] = _category_slug(doc)
+    db.product_categories.update_one({"_id": doc["_id"]}, {"$set": {"slug": doc["slug"]}})
     out = ser(doc)
     out["products"] = []
     return out

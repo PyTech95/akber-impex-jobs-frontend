@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  Briefcase, ExternalLink, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessageCircle, MessageSquareQuote, Newspaper, Package, Settings,
-  UserRound, FileText,
+  Briefcase, ExternalLink, FileText, Inbox, Layers, LayoutDashboard, LogOut, Menu, MessageCircle, MessageSquareQuote, Newspaper, Package, Search, Settings, UserRound,
 } from 'lucide-react';
 import './admin.css';
 import { detectLang, I18nProvider, rememberLang, useI18n } from '../i18n/index.jsx';
@@ -19,6 +18,7 @@ import Products from './Products.jsx';
 import Messages from './Messages.jsx';
 import { Content, AdminSettings } from './Content.jsx';
 import { NewsPage, TrustPage } from './Blocks.jsx';
+import SeoPage from './Seo.jsx';
 
 function AdminLogin() {
   const { t } = useI18n();
@@ -91,6 +91,7 @@ const NAV = [
   ['trust', 'trust', MessageSquareQuote, 'reviews_new'],
   ['news', 'news', Newspaper],
   ['content', 'content', FileText],
+  ['seo', 'seo', Search],
   ['settings', 'settings', Settings],
 ];
 
@@ -160,6 +161,7 @@ function Shell() {
             <Route path="messages" element={<Messages />} />
             <Route path="trust" element={<TrustPage />} />
             <Route path="news" element={<NewsPage />} />
+            <Route path="seo" element={<SeoPage />} />
             <Route path="content" element={<Content />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="*" element={<Dashboard />} />

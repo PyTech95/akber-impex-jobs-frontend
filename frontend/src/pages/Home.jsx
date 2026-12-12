@@ -148,11 +148,14 @@ export default function Home() {
         <div className="container">
           <div className="hero__grid">
             <div className="hero__copy">
-              <p className="eyebrow">{t('home.hero.eyebrow')}</p>
-              <h1 className="h1">
-                {t('home.hero.title1')}
-                <br />
-                <span className="soft">{t('home.hero.title2')}</span>
+              {/* one heading for search engines: the phrase people look for, then the headline */}
+              <h1 className="hero__h1">
+                <span className="eyebrow">{t('home.hero.eyebrow')}</span>
+                <span className="h1">
+                  {t('home.hero.title1')}
+                  <br />
+                  <span className="soft">{t('home.hero.title2')}</span>
+                </span>
               </h1>
               <p className="lead">{t('home.hero.lead')}</p>
               <div className="hero__actions">

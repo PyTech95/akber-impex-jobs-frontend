@@ -13,6 +13,12 @@ export function rememberLang(lang) {
   } catch {
     /* ignore */
   }
+  try {
+    // the same choice for the server, which sends an address without a language to /ru or /en
+    document.cookie = `${STORAGE_KEY}=${lang}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -76,12 +82,10 @@ export function I18nProvider({ lang, setLang, children }) {
 
 export const useI18n = () => useContext(I18nContext);
 
-/** Sets the browser tab title and description for the current page. */
-export function usePageMeta(title, description) {
-  const { t } = useI18n();
-  useEffect(() => {
-    document.title = title ? `${title} | AKBER IMPEX` : t('meta.title');
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', description || t('meta.description'));
-  }, [title, description, t]);
-}
+/**
+ * Kept so that pages can go on naming themselves. The title, description and
+ * the other search-engine tags of every address are written by the server and
+ * kept in step by lib/head.js, so this hook has nothing left to do.
+ */
+// eslint-disable-next-line no-unused-vars
+export function usePageMeta(title, description) {}

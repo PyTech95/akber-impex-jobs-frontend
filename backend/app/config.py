@@ -38,6 +38,9 @@ class Settings:
             for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
             if o.strip()
         ]
+        # The public address of the website, used in canonical links, the sitemap
+        # and link previews. No slash at the end.
+        self.site_url = os.getenv("SITE_URL", "https://akberimpex.ru").strip().rstrip("/")
         self.seed_demo = _bool("SEED_DEMO_DATA", True)
         # Loads the client's product list once into an empty catalogue.
         self.seed_products = _bool("SEED_PRODUCTS", True)

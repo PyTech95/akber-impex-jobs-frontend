@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 // Content pages: visa process, about, employers, privacy, 404.
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
 import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { useSite } from '../lib/site.jsx';
+import { chooseStats, onStatsChange, statsChoice } from '../lib/stats.js';
 import { MessageForm } from '../components/forms.jsx';
 import { Faq, Notice, PageHead, SectionHead } from '../components/ui.jsx';
 import { useExtras } from '../lib/extras.js';
@@ -18,7 +20,7 @@ export function Visa() {
 
   return (
     <>
-      <PageHead eyebrow={t('home.visa.eyebrow')} title={t('visa.title')} lead={t('visa.lead')} />
+      <PageHead eyebrow={t('home.visa.eyebrow')} title={t('visa.h1')} lead={t('visa.lead')} />
       <section className="section--tight">
         <div className="container detail">
           <div>
@@ -77,7 +79,7 @@ export function About() {
 
   return (
     <>
-      <PageHead eyebrow={t('nav.about')} title={t('about.title')} lead={t('about.lead')} />
+      <PageHead eyebrow={t('nav.about')} title={t('about.h1')} lead={t('about.lead')} />
       <section className="section--tight">
         <div className="container split">
           <div className="prose">
@@ -163,7 +165,7 @@ export function Employers() {
 
   return (
     <>
-      <PageHead eyebrow={t('home.employers.eyebrow')} title={t('employers.title')} lead={t('employers.lead')} />
+      <PageHead eyebrow={t('home.employers.eyebrow')} title={t('employers.h1')} lead={t('employers.lead')} />
       <section className="section--tight">
         <div className="container detail">
           <div>
@@ -200,6 +202,32 @@ export function Employers() {
   );
 }
 
+/** Shown only while a visitor counter is set up in Admin -> SEO. */
+function StatsSection() {
+  const { t } = useI18n();
+  const { settings } = useSite();
+  const [choice, setChoice] = useState(statsChoice());
+  useEffect(() => onStatsChange(() => setChoice(statsChoice())), []);
+  if (!settings.seo_metrica_id && !settings.seo_ga4_id) return null;
+  const names = [settings.seo_metrica_id && 'Яндекс Метрика', settings.seo_ga4_id && 'Google Analytics'].filter(Boolean);
+  return (
+    <div className="stack" id="statistics">
+      <h2>{t('privacy.stats_title')}</h2>
+      <p>{t('privacy.stats_text', { names: names.join(', ') })}</p>
+      {settings.seo_metrica_id ? <p>{t('privacy.stats_metrica')}</p> : null}
+      {settings.seo_ga4_id ? <p>{t('privacy.stats_ga')}</p> : null}
+      <p>
+        <b>{choice === 'yes' ? t('privacy.stats_yes') : t('privacy.stats_no')}</b>
+      </p>
+      <p>
+        <button type="button" className="btn btn--outline btn--sm" onClick={() => chooseStats(choice !== 'yes')}>
+          {choice === 'yes' ? t('privacy.stats_stop') : t('privacy.stats_allow')}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 export function Privacy() {
   const { t } = useI18n();
   usePageMeta(t('privacy.title'), '');
@@ -214,6 +242,7 @@ export function Privacy() {
               <p>{section.text}</p>
             </div>
           ))}
+          <StatsSection />
         </div>
       </section>
     </>

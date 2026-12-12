@@ -171,6 +171,63 @@ compact list; once a product has a photo, that category is shown as picture
 cards. Product and category photos are public only while the item is shown on
 the website.
 
+## Search engines (SEO)
+
+The site is a React app, so the server (`backend/app/seo.py`) prepares every
+address for search engines before the page is sent:
+
+- **Head of every page**: its own title and description, canonical address,
+  `hreflang` links between the Russian and English versions, Open Graph tags
+  with a preview picture (`frontend/public/og.jpg`), and structured data
+  (the company on every page; `JobPosting` on a vacancy, `FAQPage`, `Article`,
+  breadcrumbs).
+- **Page text as HTML**: the heading, the text, and the lists of vacancies,
+  products or articles are inside the page that the server sends, so a robot
+  that does not run scripts still reads them. In a browser React replaces
+  that block at once.
+- **Right answer codes**: 404 for an address, vacancy, article or product
+  category that does not exist; `/` goes to `/ru` or `/en` (the visitor's own
+  choice, then the browser language, then Russian); an address with a slash
+  at the end goes to the one without.
+- **`/sitemap.xml`** lists every public page in both languages with the open
+  vacancies, product categories and published articles; **`/robots.txt`**
+  names it and closes the admin panel, the private API and personal pages.
+- **Not offered to search engines**: a candidate's own page, the account,
+  sign-in and registration pages, the admin panel.
+- **Product categories** have their own addresses: `/ru/products/spices`,
+  `/ru/products/rice` and so on. The address part is made once from the
+  English name and does not change when the category is renamed.
+
+**Admin → SEO and analytics** holds everything that changes without a
+developer:
+
+- verification codes for Yandex Webmaster and Google Search Console (paste
+  the code or the whole meta tag);
+- the Yandex Metrica counter number and, if wanted, a Google Analytics 4 ID;
+- an own title and description for every main page, in Russian and English.
+  An empty field means the built-in text from `PAGE_TEXT` in `seo.py`.
+
+Visitor counters are loaded only after the visitor agrees in the notice at
+the bottom of the page; the Privacy page names the service and has a switch
+to withdraw the consent. Session recording (Webvisor) is off. Google
+Analytics sends visitor data outside Russia: for a Russian company that
+needs a notice to Roskomnadzor and carries a risk of fines, so the field is
+empty by default and should be filled only after a lawyer has agreed.
+
+Goals sent to the counters when a form is sent (create goals of the type
+"JavaScript event" with these names in Metrica): `lead_callback`,
+`lead_employer`, `lead_contact`, `lead_product`, `job_apply`, `review_sent`.
+
+Google Search Console is confirmed in two ways that must both stay in place:
+the file `frontend/public/googlef824a011927ad187.html` and the code in
+`DEFAULT_SETTINGS["seo_google_verification"]`.
+
+**Deployment tools.** `ops/vps-updater` and `ops/live-update` compare `/ru`,
+`/en` and `/admin` byte for byte with the built `index.html`. Their requests
+(curl with the header `Cache-Control: no-cache`) therefore get the untouched
+file; see `_deploy_check` in `backend/app/main.py`. To see what a search
+robot gets, ask without that header: `curl -s https://akberimpex.ru/ru`.
+
 ## Environment variables
 
 Backend (`backend/.env`, see `.env.example`):
@@ -183,6 +240,7 @@ Backend (`backend/.env`, see `.env.example`):
 | `JWT_EXPIRE_HOURS` | Login lifetime (default 72) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First admin account |
 | `CORS_ORIGINS` | Frontend address(es), comma-separated |
+| `SITE_URL` | Public address of the website, used in canonical links, the sitemap and link previews (default `https://akberimpex.ru`) |
 | `SEED_DEMO_DATA` | `true` / `false` |
 | `SEED_PRODUCTS` | `true` / `false`: load the client's product list once into an empty catalogue |
 | `MAX_RESUME_MB`, `MAX_PHOTO_MB` | Upload limits (default 5) |
@@ -242,6 +300,7 @@ backend/
     catalog_data.py  the client's product list, loaded once
     content_data.py  sample reviews, clients and team (demo only), starter articles
     seed.py          first admin account, demo data
+    seo.py           what search engines get: head tags, page text, sitemap, robots.txt
     routers/
       public.py      site data, vacancies, profiles, apply, messages
       auth.py        register, login, change password
@@ -256,7 +315,8 @@ frontend/
   src/
     App.jsx          routes and language handling
     i18n/            ru.js, en.js, language detection
-    lib/             API client, auth, site data, formatting
+    lib/             API client, auth, site data, formatting,
+                     head.js (search-engine tags), stats.js (visitor counters)
     components/      header, footer, cards, forms, request window, widgets
     pages/           public pages and candidate account
                      (HomeSections.jsx holds the home page blocks)

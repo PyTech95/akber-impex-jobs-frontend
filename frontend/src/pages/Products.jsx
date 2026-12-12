@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { api, fileUrl } from '../lib/api.js';
 import { MessageForm } from '../components/forms.jsx';
 import { Empty, Loading, PageHead, ProductIcon, SectionHead } from '../components/ui.jsx';
+import { NotFound } from './Info.jsx';
 
 /** Loads the visible categories with their products (managed in Admin → Products). */
 export function useProductCatalogue() {
@@ -89,49 +90,59 @@ function CategoryBlock({ category, onAsk }) {
   );
 }
 
-/** One page with the whole catalogue: every category and every product. */
+/** Address of a category page: /products/spices. Old links with ?category=<id> still open. */
+const categoryPath = (category) => (category.slug ? `/products/${category.slug}` : `/products?category=${category.id}`);
+
+/** The whole catalogue on /products, and one category on /products/<slug>. */
 export default function Products() {
   const { t, tr, link } = useI18n();
   usePageMeta(t('products.title'), t('products.lead'));
   const { categories, loading } = useProductCatalogue();
-  const [params, setParams] = useSearchParams();
-  const selected = params.get('category') || '';
+  const { slug } = useParams();
+  const [params] = useSearchParams();
   const [enquiry, setEnquiry] = useState('');
 
-  const visible = selected && categories.some((c) => c.id === selected)
-    ? categories.filter((c) => c.id === selected)
-    : categories;
+  const chosen = slug
+    ? categories.find((c) => c.slug === slug)
+    : categories.find((c) => c.id === params.get('category'));
+  const visible = chosen ? [chosen] : categories;
+  const selected = chosen?.id || '';
 
   function ask(productName) {
     setEnquiry(productName);
     document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth' });
   }
 
+  if (slug && !loading && !chosen) return <NotFound />;
+
   return (
     <>
-      <PageHead eyebrow="AKBER IMPEX" title={t('products.title')} lead={t('products.lead')} />
+      <PageHead
+        eyebrow={chosen ? t('products.title') : 'AKBER IMPEX'}
+        title={chosen ? t('products.category_h1', { name: tr(chosen, 'name') }) : t('products.h1')}
+        lead={(chosen && tr(chosen, 'description')) || t('products.lead')}
+      />
       <section className="section--tight">
         <div className="container">
           {loading ? (
             <Loading />
           ) : categories.length ? (
             <>
-              <div className="chips" role="group" aria-label={t('products.title')}>
-                <button type="button" className="chip" aria-pressed={!selected} onClick={() => setParams({})}>
+              <nav className="chips" aria-label={t('products.title')}>
+                <Link className="chip" aria-current={selected ? undefined : 'page'} to={link('/products')}>
                   {t('products.all')}
-                </button>
+                </Link>
                 {categories.map((category) => (
-                  <button
+                  <Link
                     key={category.id}
-                    type="button"
                     className="chip"
-                    aria-pressed={selected === category.id}
-                    onClick={() => setParams({ category: category.id })}
+                    aria-current={selected === category.id ? 'page' : undefined}
+                    to={link(categoryPath(category))}
                   >
                     {tr(category, 'name')}
-                  </button>
+                  </Link>
                 ))}
-              </div>
+              </nav>
               {visible.map((category) => (
                 <CategoryBlock key={category.id} category={category} onAsk={ask} />
               ))}
@@ -184,7 +195,7 @@ export function ProductsTeaser() {
         />
         <div className="prod-tiles">
           {categories.map((category) => (
-            <Link key={category.id} to={link(`/products?category=${category.id}`)} className="card prod-tile">
+            <Link key={category.id} to={link(categoryPath(category))} className="card prod-tile">
               <span className="prod-tile__icon">
                 {category.image_id ? <img src={fileUrl(category.image_id)} alt="" loading="lazy" /> : <ProductIcon name={category.icon} />}
               </span>

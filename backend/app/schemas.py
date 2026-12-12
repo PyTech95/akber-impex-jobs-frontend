@@ -1,6 +1,6 @@
 """Request bodies. Update models are fully optional so the admin can send only
 the fields that changed."""
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -192,7 +192,20 @@ class Rating(BaseModel):
     url: str = Field(default="", max_length=300)
 
 
+class SeoPage(BaseModel):
+    """Own title and description of one page; an empty field means the built-in text."""
+    title_ru: str = Field(default="", max_length=120)
+    title_en: str = Field(default="", max_length=120)
+    description_ru: str = Field(default="", max_length=320)
+    description_en: str = Field(default="", max_length=320)
+
+
 class SettingsIn(BaseModel):
+    seo_google_verification: Optional[str] = Field(None, max_length=400)
+    seo_yandex_verification: Optional[str] = Field(None, max_length=400)
+    seo_metrica_id: Optional[str] = Field(None, max_length=20)
+    seo_ga4_id: Optional[str] = Field(None, max_length=24)
+    seo_pages: Optional[Dict[str, SeoPage]] = None
     phone: Optional[str] = Field(None, max_length=60)
     phone_label_ru: Optional[str] = Field(None, max_length=80)
     phone_label_en: Optional[str] = Field(None, max_length=80)

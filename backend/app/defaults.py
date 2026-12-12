@@ -15,6 +15,16 @@ DEFAULT_SETTINGS = {
     "telegram": "",
     "address_ru": "Москва, Россия",
     "address_en": "Moscow, Russia",
+    # Search engines and visitor statistics (Admin -> SEO). Empty = switched off.
+    # Google Search Console: the code from the "HTML tag" method. This one belongs to the
+    # property https://akberimpex.ru added on 12 Dec 2026; the same property is also confirmed
+    # by the file frontend/public/googlef824a011927ad187.html. Keep both in place.
+    "seo_google_verification": "ueJX-eOQDPJOHqOmKnPyzNFlcujdeXhYL2bDTYgnJnM",
+    "seo_yandex_verification": "",   # Yandex Webmaster: the code from the "Meta tag" method
+    "seo_metrica_id": "",            # Yandex Metrica counter number
+    "seo_ga4_id": "",                # Google Analytics 4 measurement ID (G-XXXXXXX)
+    # Own title and description per page and language; empty = the built-in text (see seo.py).
+    "seo_pages": {},
     # Home page blocks filled in from the admin panel. Empty = not shown.
     "figures": [],          # the company's own numbers, next to the live counters
     "ratings": [],          # ratings on review platforms (Yandex Maps, 2GIS, ...)

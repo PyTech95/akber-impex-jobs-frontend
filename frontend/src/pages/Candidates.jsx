@@ -54,7 +54,7 @@ export default function Candidates() {
 
   return (
     <>
-      <PageHead eyebrow={t('home.candidates.eyebrow')} title={t('candidates.title')} lead={t('candidates.lead')} />
+      <PageHead eyebrow={t('home.candidates.eyebrow')} title={t('candidates.h1')} lead={t('candidates.lead')} />
       <section className="section--tight">
         <div className="container">
           <DepartmentChips value={department} countKey="profiles" onChange={(id) => setParams(id ? { department: id } : {})} />
