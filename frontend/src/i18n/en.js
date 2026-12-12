@@ -53,6 +53,7 @@ export default {
     negotiable: 'Negotiable',
   },
   errors: {
+    invalid_code: 'This does not look like a valid code. Check that it was copied in full.',
     phone_required: 'Please enter a phone number we can call.',
     invalid_url: 'Links must start with https://',
     file_too_large: 'The file is too large. The maximum size is 5 MB.',
@@ -195,7 +196,7 @@ export default {
       read: 'Read',
     },
     hero: {
-      eyebrow: 'People. Opportunities. Careers.',
+      eyebrow: 'Jobs in Russia for Indians · Staff from India',
       title1: 'Your next',
       title2: 'career step.',
       lead: 'We recruit for Russian companies and guide specialists from India through every stage, from the application to the first day at work.',
@@ -282,6 +283,7 @@ export default {
   },
   jobs: {
     title: 'Vacancies',
+    h1: 'Jobs in Russia for Indians',
     lead: 'Current vacancies at Russian companies. Find a suitable one and apply with your resume.',
     keyword: 'Job title or keyword',
     city: 'City',
@@ -321,6 +323,7 @@ export default {
   },
   candidates: {
     title: 'Candidate profiles',
+    h1: 'Candidates from India',
     lead: 'Specialists ready to work in Russia. Choose a profile and request the candidate: we send the resume and contacts after your request.',
     empty_title: 'There are no profiles in this section yet.',
     empty_text: 'Send a staffing request and we will propose candidates for your task.',
@@ -352,6 +355,7 @@ export default {
   },
   visa: {
     title: 'Visa and relocation to Russia',
+    h1: 'Russia work visa and relocation for Indians',
     lead: 'How a specialist from India is employed by a Russian company, from the first application to the first day at work.',
     steps_title: 'Stages',
     docs_title: 'What to prepare in advance',
@@ -368,6 +372,7 @@ export default {
   },
   about: {
     title: 'About us',
+    h1: 'About AKBER IMPEX',
     lead: 'People are at the centre: candidates looking for work and companies looking for staff.',
     values_eyebrow: 'Our approach',
     values_title: 'How we work with people.',
@@ -390,12 +395,15 @@ export default {
   },
   employers: {
     title: 'Staff recruitment for employers',
+    h1: 'Recruitment of staff from India for employers',
     lead: 'Tell us about your company and the open position. The recruitment team will review the request and discuss the next steps.',
     form_title: 'Staffing request',
   },
   products: {
     title: 'Products',
-    lead: 'Food products and goods supplied by AKBER IMPEX. Choose a category and send an enquiry: we will reply with prices and delivery terms.',
+    h1: 'Products from India, wholesale',
+    lead: 'Food products and goods from India that AKBER IMPEX supplies wholesale to Russia. Choose a category and send an enquiry: we will reply with prices and delivery terms.',
+    category_h1: '{name} from India, wholesale',
     all: 'All products',
     items: 'Items',
     request: 'Request a quote',
@@ -412,6 +420,7 @@ export default {
   },
   contact: {
     title: 'Contact',
+    h1: 'Contact AKBER IMPEX',
     lead: 'A question about finding work or working together? Write to us and we will reply during working hours.',
     details: 'How to reach us',
     address: 'Address',
@@ -500,6 +509,14 @@ export default {
   },
   privacy: {
     title: 'Privacy policy',
+    stats_title: 'Visitor statistics',
+    stats_text: 'To improve the website we use the web analytics service {names}. It receives data about a visit: page address, time, device and browser type, IP address, cookies. The counter is switched on only after you agree in the notice shown on your first visit. You can withdraw your consent at any time with the button below.',
+    stats_metrica: 'Yandex Metrica is a service of YANDEX LLC (Russia). The data is processed on its servers under the terms of the service.',
+    stats_ga: 'Google Analytics is a service of Google LLC (USA): visit data is sent to servers outside Russia.',
+    stats_yes: 'Statistics are on now: you have agreed.',
+    stats_no: 'Statistics are off now.',
+    stats_allow: 'Allow statistics',
+    stats_stop: 'Withdraw consent',
     sections: [
       {
         title: 'What data we collect',
@@ -555,6 +572,7 @@ export default {
   },
   reviews: {
     title: 'Reviews',
+    h1: 'Reviews of AKBER IMPEX',
     lead: 'What employers and specialists say about working with AKBER IMPEX.',
     empty_title: 'No reviews yet',
     empty_text: 'Be the first to share your experience.',
@@ -583,6 +601,9 @@ export default {
     copied: 'Link copied',
   },
   cookie: {
+    stats_text: 'This website uses cookies and the web analytics service {names} to understand how it is used. The counter is switched on only if you agree.',
+    accept: 'I agree',
+    decline: 'Only necessary',
     text: 'This website keeps your language choice and sign-in on this device so that it works properly.',
     more: 'Privacy policy',
     ok: 'OK',
@@ -605,11 +626,45 @@ export default {
     home: 'Back to home',
   },
   admin: {
+    seo: {
+      title: 'SEO and analytics',
+      f_title: 'Title',
+      lead: 'Search engine codes, visitor counters, page titles and descriptions.',
+      engines: 'Search engines and statistics',
+      yandex: 'Yandex Webmaster: verification code',
+      yandex_hint: 'Webmaster → Add site → "Meta tag" method. Paste the code or the whole tag.',
+      google: 'Google Search Console: verification code',
+      google_hint: 'Search Console → Add property → "URL prefix" → "HTML tag" method. Paste the code or the whole tag.',
+      metrica: 'Yandex Metrica: counter number',
+      metrica_hint: 'Digits only, for example 12345678. The counter starts for a visitor after they agree.',
+      ga4: 'Google Analytics 4: measurement ID',
+      ga4_hint: 'Looks like G-XXXXXXXXXX. Note: Google Analytics sends visitor data outside Russia. For a Russian company this requires a notice to Roskomnadzor and carries a risk of fines. Switch it on only after a lawyer has agreed.',
+      files: 'Files for search engines',
+      pages: 'Page titles and descriptions',
+      pages_hint: 'An empty field means the built-in text is used (shown in grey). Keep a title within 65 characters and a description within 160.',
+      f_description: 'Description',
+      own: 'own text',
+      names: {
+        home: 'Home',
+        jobs: 'Vacancies',
+        candidates: 'Candidates',
+        placed: 'Already placed',
+        visa: 'Visa & relocation',
+        employers: 'For employers',
+        products: 'Products',
+        news: 'News',
+        reviews: 'Reviews',
+        about: 'About us',
+        contact: 'Contact',
+        privacy: 'Privacy',
+      },
+    },
     title: 'Admin panel',
     login_title: 'Team login',
     not_admin: 'This account has no access to the admin panel. Sign out and sign in as an administrator.',
     view_site: 'Open website',
     nav: {
+      seo: 'SEO & analytics',
       trust: 'Reviews, clients, team',
       news: 'News & articles',
       dashboard: 'Overview',

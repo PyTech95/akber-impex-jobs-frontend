@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Send, Star } from 'lucide-react';
 import { useI18n, usePageMeta } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import { track } from '../lib/stats.js';
 import { useSite } from '../lib/site.jsx';
 import { Empty, Field, Loading, Notice, PageHead, useErrorText } from '../components/ui.jsx';
 import { RatingBadges, ReviewCard } from './HomeSections.jsx';
@@ -24,6 +25,7 @@ function ReviewForm() {
     setState({ busy: true, sent: false, error: '' });
     try {
       await api.post('/api/public/reviews', { ...values, rating, lang, consent });
+      track('review_sent');
       setValues(BLANK);
       setConsent(false);
       setState({ busy: false, sent: true, error: '' });
@@ -112,7 +114,7 @@ export default function Reviews() {
 
   return (
     <>
-      <PageHead eyebrow={t('nav.reviews')} title={t('reviews.title')} lead={t('reviews.lead')}>
+      <PageHead eyebrow={t('nav.reviews')} title={t('reviews.h1')} lead={t('reviews.lead')}>
         <RatingBadges ratings={settings.ratings} className="ratings--row" />
       </PageHead>
       <section className="section--tight">

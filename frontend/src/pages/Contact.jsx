@@ -65,7 +65,7 @@ export default function Contact() {
   usePageMeta(t('contact.title'), t('contact.lead'));
   return (
     <>
-      <PageHead eyebrow={t('nav.contact')} title={t('contact.title')} lead={t('contact.lead')} />
+      <PageHead eyebrow={t('nav.contact')} title={t('contact.h1')} lead={t('contact.lead')} />
       <section className="section">
         <div className="container split">
           <div>

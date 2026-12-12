@@ -436,6 +436,120 @@ def test_home_page_content(client, admin):
     assert client.delete(f"/api/admin/messages/{calls[0]['id']}", headers=admin).status_code == 200
 
 
+def test_search_engine_pages(client, admin):
+    """What a search robot gets: head tags, readable text, answer codes, sitemap, robots.txt."""
+    from starlette.requests import Request
+
+    from app import seo
+    from app.main import _deploy_check
+
+    shell = (
+        '<!doctype html><html lang="ru"><head><title>old</title><meta\n name="description"\n content="old" />'
+        '<!--seo:head--></head><body><div id="root"><!--seo:body--></div></body></html>'
+    )
+    home = seo.resolve("/ru", {})
+    html = seo.render(shell, home)
+    assert home.status == 200 and "<title>Рабочие и персонал из Индии" in html
+    assert html.count("<title>") == 1 and html.count('name="description"') == 1 and "old" not in html
+    assert 'rel="canonical" href="https://akberimpex.ru/ru"' in html
+    assert 'hreflang="en" href="https://akberimpex.ru/en"' in html and 'hreflang="x-default"' in html
+    assert 'property="og:image" content="https://akberimpex.ru/og.jpg"' in html
+    assert '"@type":"EmploymentAgency"' in html and '"@type":"FAQPage"' in html
+    assert '<div id="root"><div class="snapshot">' in html and "<h1>Рабочие и персонал из Индии для компаний России</h1>" in html
+    assert '<html lang="en"' in seo.render(shell, seo.resolve("/en", {}))
+
+    # addresses without a language, with a trailing slash, unknown, private
+    assert seo.resolve("/", {}).redirect == "/ru" and seo.resolve("/", {}, prefer="en").redirect == "/en"
+    assert seo.resolve("/jobs", {"utm_source": "x"}).redirect == "/ru/jobs?utm_source=x"
+    slash = seo.resolve("/ru/jobs/", {})
+    assert (slash.redirect, slash.redirect_code) == ("/ru/jobs", 301)
+    for missing in ("/ru/nothing", "/xx/jobs", "/ru/jobs/000000000000000000000000", "/ru/jobs/not-an-id", "/ru/products/none",
+                    "/ru/news/none", "/ru/visa/extra", "/ru/home"):
+        page = seo.resolve(missing, {})
+        assert page.status == 404 and not page.index, missing
+        assert "noindex" in seo.render(shell, page) and "canonical" not in seo.render(shell, page)
+    assert seo.resolve("/ru/account", {}).index is False and seo.resolve("/en/login", {}).index is False
+    panel = seo.resolve("/admin/seo", {})
+    assert panel.shell_only and "noindex" in seo.render(shell, panel) and "snapshot" not in seo.render(shell, panel)
+
+    # a vacancy: its own title and a JobPosting
+    job = client.get("/api/public/jobs").json()["items"][0]
+    page = seo.resolve(f"/en/jobs/{job['id']}", {})
+    posting = next(d for d in page.jsonld if d["@type"] == "JobPosting")
+    assert job["title_en"] in page.title and posting["title"] == job["title_en"] and posting["jobLocation"]["address"]["addressCountry"] == "RU"
+    assert "</script" not in seo._ld({"x": "</script><script>alert(1)</script>"})
+
+    # vacancies of one department: own title, own address; an empty department stays out of search
+    site = client.get("/api/public/site").json()
+    busy = next(d for d in site["departments"] if d["jobs"])
+    page = seo.resolve("/en/jobs", {"department": busy["id"]})
+    assert busy["name_en"] in page.title and page.canonical == f"jobs?department={busy['id']}" and page.index
+    empty = [d for d in site["departments"] if not d["jobs"]]
+    if empty:
+        assert seo.resolve("/ru/jobs", {"department": empty[0]["id"]}).index is False
+
+    # products: one address per category; the old ?category= link points to it
+    cats = client.get("/api/public/products").json()["categories"]
+    assert [c["slug"] for c in cats][:3] == ["vegetables", "fruits", "spices"] and len({c["slug"] for c in cats}) == len(cats)
+    page = seo.resolve(f"/ru/products/{cats[2]['slug']}", {})
+    assert page.title.startswith("Специи из Индии оптом") and page.h1 == "Специи из Индии оптом" and "<li>" in page.body
+    assert seo.resolve("/ru/products", {"category": cats[2]["id"]}).canonical == "products/spices"
+    made = client.post("/api/admin/product-categories", json={"name_ru": "Специи", "name_en": "Spices"}, headers=admin).json()
+    assert made["slug"] == "spices-2"
+    renamed = client.put(f"/api/admin/product-categories/{made['id']}", json={"name_en": "Tea"}, headers=admin).json()
+    assert renamed["slug"] == "spices-2"  # the address does not change with the name
+    client.delete(f"/api/admin/product-categories/{made['id']}", headers=admin)
+
+    # a candidate's own page is never offered to search engines
+    person = client.get("/api/public/candidates").json()["items"][0]
+    page = seo.resolve(f"/ru/candidates/{person['id']}", {})
+    assert page.status == 200 and page.index is False
+
+    # sitemap, robots.txt, and the same head data for the browser
+    r = client.get("/sitemap.xml")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
+    assert f"<loc>https://akberimpex.ru/ru/jobs/{job['id']}</loc>" in r.text and "<loc>https://akberimpex.ru/en/products/rice</loc>" in r.text
+    assert "/candidates/" not in r.text and "/account" not in r.text and "/admin" not in r.text
+    r = client.get("/robots.txt")
+    assert "Sitemap: https://akberimpex.ru/sitemap.xml" in r.text and "Disallow: /admin" in r.text
+    assert "Disallow: /api/public" not in r.text and "Disallow: /api\n" not in r.text  # robots that run scripts need the public API
+    head = client.get("/api/public/seo", params={"path": "/en/visa"}).json()
+    assert head["lang"] == "en" and head["status"] == 200 and "Visa" in head["title"]
+    assert ["link", {"rel": "canonical", "href": "https://akberimpex.ru/en/visa"}] in head["tags"]
+    assert client.get("/api/public/seo", params={"path": "/ru/nope"}).json()["status"] == 404
+
+    # admin: verification codes (also when the whole tag is pasted), counters, own titles
+    assert client.get("/api/admin/seo").status_code == 401
+    overview = client.get("/api/admin/seo", headers=admin).json()
+    assert overview["pages"][0]["key"] == "home" and overview["pages"][0]["title_en"].startswith("Jobs in Russia for Indians")
+    r = client.put("/api/admin/settings", headers=admin, json={
+        "seo_google_verification": '<meta name="google-site-verification" content="abcDEF123_code-000" />',
+        "seo_yandex_verification": "0123456789abcdef", "seo_metrica_id": "12345678",
+        "seo_pages": {"home": {"title_ru": " Свой заголовок "}, "bogus": {"title_ru": "x"}, "jobs": {"title_ru": ""}},
+    })
+    saved = r.json()
+    assert saved["seo_google_verification"] == "abcDEF123_code-000" and saved["seo_metrica_id"] == "12345678"
+    assert saved["seo_pages"] == {"home": {"title_ru": "Свой заголовок"}}
+    for bad in ({"seo_ga4_id": "UA-123"}, {"seo_metrica_id": "12ab"}, {"seo_yandex_verification": "<script>"}):
+        assert client.put("/api/admin/settings", json=bad, headers=admin).json() == {"detail": "invalid_code"}
+    html = seo.render(shell, seo.resolve("/ru", {}))
+    assert "<title>Свой заголовок</title>" in html and 'name="google-site-verification" content="abcDEF123_code-000"' in html
+    assert 'name="yandex-verification" content="0123456789abcdef"' in html
+    assert client.get("/api/public/site").json()["settings"]["seo_metrica_id"] == "12345678"
+    client.put("/api/admin/settings", headers=admin, json={
+        "seo_google_verification": "", "seo_yandex_verification": "", "seo_metrica_id": "", "seo_pages": {}})
+    assert "verification" not in seo.render(shell, seo.resolve("/ru", {}))
+
+    # the deployment tools (curl + "Cache-Control: no-cache") get the untouched page shell
+    def ask(**headers):
+        return Request({"type": "http", "headers": [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]})
+    assert _deploy_check(ask(user_agent="curl/8.5.0", cache_control="no-cache"))
+    assert not _deploy_check(ask(user_agent="curl/8.5.0")) and not _deploy_check(ask(user_agent="Mozilla/5.0", cache_control="no-cache"))
+    assert seo.prefer_lang(ask(accept_language="en-US,en;q=0.9")) == "en" and seo.prefer_lang(ask()) == "ru"
+    assert seo.prefer_lang(ask(accept_language="hi-IN,hi;q=0.9")) == "en" and seo.prefer_lang(ask(accept_language="ru-RU,ru")) == "ru"
+    assert seo.prefer_lang(ask(accept_language="ru-RU", cookie="akber_lang=en")) == "en"
+
+
 def test_settings_and_demo_cleanup(client, admin):
     s = client.get("/api/admin/settings", headers=admin).json()
     # The contact phone and the note on who answers it come with the defaults.

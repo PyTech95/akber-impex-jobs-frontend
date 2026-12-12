@@ -923,3 +923,69 @@ a.adm-stat:hover {
   display: block;
   font-size: 12.5px;
 }
+
+
+/* ---------- SEO page ---------- */
+.seo-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.seo-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--pine);
+}
+
+.seo-links svg {
+  width: 14px;
+  height: 14px;
+}
+
+.seo-page {
+  border-top: 1px solid var(--line);
+}
+
+.seo-page summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 14px 2px;
+  cursor: pointer;
+}
+
+.seo-page summary span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.seo-page summary em {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--lime);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.seo-page .adm-form {
+  padding: 4px 2px 20px;
+}
+
+.seo-count {
+  float: right;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.seo-count--long {
+  color: #b4532a;
+}

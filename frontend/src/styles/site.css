@@ -485,6 +485,17 @@ p {
   margin-top: 24px;
 }
 
+/* one <h1>: the search phrase in small capitals, then the headline */
+.hero__h1 {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.hero__h1 > .h1 {
+  display: block;
+  margin-top: 24px;
+}
+
 .hero__actions {
   display: flex;
   align-items: center;
@@ -1507,7 +1518,8 @@ p {
   border-color: var(--pine);
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[aria-current='page'] {
   background: var(--pine);
   border-color: var(--pine);
   color: var(--white);
@@ -3473,6 +3485,85 @@ a.rating:hover {
     flex: 0 0 84%;
     scroll-snap-align: start;
   }
+}
+
+/* ---------- The page's text as sent by the server (backend/app/seo.py) ----------
+   Search robots read it. In a browser React replaces it as soon as it starts,
+   so it is kept out of sight wherever scripts run. */
+.snapshot {
+  width: min(860px, 100% - 40px);
+  margin: 0 auto;
+  padding: 28px 0 60px;
+  line-height: 1.6;
+}
+
+.snapshot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-bottom: 20px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.snapshot h1 {
+  font-size: clamp(30px, 4.4vw, 44px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+}
+
+.snapshot h2 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 28px 0 10px;
+}
+
+.snapshot h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 16px 0 4px;
+}
+
+.snapshot p,
+.snapshot li {
+  margin-bottom: 8px;
+}
+
+.snapshot ul,
+.snapshot ol {
+  padding-left: 22px;
+}
+
+.snapshot a {
+  text-decoration: underline;
+}
+
+.snapshot footer {
+  margin-top: 36px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+@media (scripting: enabled) {
+  .snapshot {
+    display: none;
+  }
+}
+
+/* the notice that asks before visitor statistics are switched on */
+.cookie--ask {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-right: 18px;
+}
+
+.cookie--ask p {
+  flex: 1 1 100%;
 }
 
 /* ==========================================================================

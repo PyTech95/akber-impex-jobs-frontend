@@ -9,6 +9,8 @@ import { Notice } from './components/ui.jsx';
 import { RequestProvider } from './components/RequestDialog.jsx';
 import { usePageFade, useScrollReveal, useScrolledFlag } from './lib/motion.js';
 import { CookieNotice } from './components/widgets.jsx';
+import { useHead } from './lib/head.js';
+import { configureStats, pageView } from './lib/stats.js';
 import Home from './pages/Home.jsx';
 import Jobs from './pages/Jobs.jsx';
 import JobDetail from './pages/JobDetail.jsx';
@@ -103,7 +105,19 @@ function SkipLink() {
 /** Admin addresses are matched first, so "/admin/candidates" can never be
     mistaken for a public page in a language called "admin". */
 function AppRoutes() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const { settings, ready } = useSite();
+
+  // title, description and the other search-engine tags of the current address
+  useHead();
+  // visitor statistics: start once the settings are known, then one page view per address
+  useEffect(() => {
+    if (ready) configureStats(settings);
+  }, [ready, settings]);
+  useEffect(() => {
+    pageView();
+  }, [pathname, search]);
+
   if (/^\/admin(\/|$)/.test(pathname)) {
     return (
       <Routes>
@@ -131,6 +145,7 @@ function AppRoutes() {
         <Route path="visa" element={<Visa />} />
         <Route path="employers" element={<Employers />} />
         <Route path="products" element={<Products />} />
+        <Route path="products/:slug" element={<Products />} />
         <Route path="news" element={<News />} />
         <Route path="news/:slug" element={<Article />} />
         <Route path="reviews" element={<Reviews />} />

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Send } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import { track } from '../lib/stats.js';
 import { Field, Notice, useErrorText } from './ui.jsx';
 
 function Consent({ checked, onChange }) {
@@ -51,6 +52,7 @@ export function MessageForm({ type = 'contact', candidateCode = '', product = ''
     setState({ busy: true, sent: false, error: '' });
     try {
       await api.post('/api/public/messages', { ...values, type, consent });
+      track(`lead_${type}`); // lead_contact, lead_employer, lead_product
       setValues({ ...EMPTY_MESSAGE, candidate_code: '' });
       setConsent(false);
       setState({ busy: false, sent: true, error: '' });
@@ -158,6 +160,7 @@ export function ApplyForm({ job = null }) {
         consent: consent ? 'true' : 'false',
         resume: file,
       });
+      track('job_apply');
       setValues(EMPTY_APPLY);
       setFile(null);
       setConsent(false);

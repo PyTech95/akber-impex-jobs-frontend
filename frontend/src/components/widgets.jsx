@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Link2, Share2, Star, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
+import { chooseStats, onStatsChange, statsChoice, statsConfigured, statsNames } from '../lib/stats.js';
 
 /** Number that counts up once when it scrolls into view ("1 642", "97%", "12+"). */
 export function CountUp({ value }) {
@@ -136,6 +137,14 @@ const COOKIE_KEY = 'akber_notice_ok';
 export function CookieNotice() {
   const { t, link } = useI18n();
   const [open, setOpen] = useState(false);
+  // visitor statistics (Admin -> SEO): when a counter is set up, the visitor is asked first
+  const [ask, setAsk] = useState(false);
+
+  useEffect(() => {
+    const check = () => setAsk(statsConfigured() && statsChoice() === '');
+    check();
+    return onStatsChange(check);
+  }, []);
 
   useEffect(() => {
     try {
@@ -145,7 +154,6 @@ export function CookieNotice() {
     }
   }, []);
 
-  if (!open) return null;
   const close = () => {
     try {
       localStorage.setItem(COOKIE_KEY, '1');
@@ -154,6 +162,22 @@ export function CookieNotice() {
     }
     setOpen(false);
   };
+  if (ask) {
+    const answer = (yes) => () => {
+      chooseStats(yes);
+      close();
+    };
+    return (
+      <div className="cookie cookie--ask" role="region" aria-label={t('cookie.more')}>
+        <p>
+          {t('cookie.stats_text', { names: statsNames().join(', ') })} <Link to={link('/privacy')}>{t('cookie.more')}</Link>
+        </p>
+        <button type="button" className="btn btn--primary btn--sm" onClick={answer(true)}>{t('cookie.accept')}</button>
+        <button type="button" className="btn btn--outline btn--sm" onClick={answer(false)}>{t('cookie.decline')}</button>
+      </div>
+    );
+  }
+  if (!open) return null;
   return (
     <div className="cookie" role="region" aria-label={t('cookie.more')}>
       <p>

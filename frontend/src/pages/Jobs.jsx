@@ -63,7 +63,7 @@ export default function Jobs() {
 
   return (
     <>
-      <PageHead eyebrow={t('home.jobs.eyebrow')} title={t('jobs.title')} lead={t('jobs.lead')} />
+      <PageHead eyebrow={t('home.jobs.eyebrow')} title={t('jobs.h1')} lead={t('jobs.lead')} />
       <section className="section--tight">
         <div className="container">
           <form className="job-search" onSubmit={submit} role="search">

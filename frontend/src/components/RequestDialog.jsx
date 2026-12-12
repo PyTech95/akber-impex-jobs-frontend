@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Phone, PhoneCall, X } from 'lucide-react';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import { track } from '../lib/stats.js';
 import { MessageForm } from './forms.jsx';
 import { Field, Notice, useErrorText } from './ui.jsx';
 
@@ -54,6 +55,7 @@ function CallbackForm() {
     setState({ busy: true, sent: false, error: '' });
     try {
       await api.post('/api/public/messages', { ...values, type: 'callback', email: '', consent });
+      track('lead_callback');
       setState({ busy: false, sent: true, error: '' });
     } catch (error) {
       setState({ busy: false, sent: false, error: errorText(error) });
